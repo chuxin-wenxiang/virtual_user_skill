@@ -177,6 +177,28 @@ def rates(rows):
             'per_user_hit_rates': {k: sum(v)/len(v) for k, v in sorted(per_user.items())}}
 
 
+def repeat_summary(rows):
+    """A matching pair of abstentions does not count as stable classification."""
+    grouped = {}
+    for row in rows:
+        grouped.setdefault(row['case'], []).append(row)
+    counts = Counter()
+    for items in grouped.values():
+        if len(items) < 2:
+            counts['not_repeated'] += 1
+        elif not all(r['state']=='classified' for r in items):
+            counts['not_fully_classified'] += 1
+        elif len({r['direction'] for r in items})==1:
+            counts['consistent'] += 1
+        else:
+            counts['inconsistent'] += 1
+    eligible = counts['consistent']+counts['inconsistent']
+    planned = len(grouped)-counts['not_repeated']
+    return {'users':len(grouped), 'counts':dict(counts),
+            'consistent_all_repeated':counts['consistent']/planned if planned else None,
+            'consistent_given_all_classified':counts['consistent']/eligible if eligible else None}
+
+
 def attitude(run_dir, judge_dir, phase='original', *, model_phases_ended=False):
     vw.require(phase in ('original', 'source-final'), 'Unknown analysis phase')
     vw.require(model_phases_ended is True, 'Explicit model-phases-ended acknowledgement required before reading hidden outcomes')
@@ -185,6 +207,18 @@ def attitude(run_dir, judge_dir, phase='original', *, model_phases_ended=False):
     _, judges = vw.load_judges(judge_dir, run)
     rows = {'individual_memory': []} if run.get('comparison_kind') == vp.MEMORY_COMPARISON else {'individual_memory': [], 'historical_tag_baseline': []}
     baselines = {name: [] for name in ('last_same_industry', 'constant_promoter', 'constant_passive', 'constant_detractor')}
+    decision = run['model_config'].get('transport',{}).get('response_protocol') == 'decision-bound-v5'
+    raw_choices = []
+    if decision:
+        import attitude_baseline as ab
+        import decision_protocol as dp
+        from plan_review import audit as review_audit
+        from trial_audit import audit as receipt_audit
+        if run['model_config']['provider']=='openai-chatgpt-plan':
+            receipt_audit(directory)
+            if phase=='source-final':
+                review_audit(directory)
+        baselines['visible_survey_mode_latest_tiebreak_v1'] = []
     root = directory.parent
     for cid, call in calls.items():
         if call['question_id'] != 'Q2':
@@ -209,10 +243,24 @@ def attitude(run_dir, judge_dir, phase='original', *, model_phases_ended=False):
             answer = envelope.get('answer')
         state, direction = ('invalid', 'unknown') if path.exists() and answer is None else direction_result(payload, answer, run['model_config'].get('transport', {}).get('response_protocol'))
         condition = hidden['condition_map'][call['condition']]
-        rows[condition].append({'case': case, 'state': state, 'hit': int(state == 'classified' and direction == target)})
+        row = {'case':case, 'state':state, 'direction':direction, 'hit':int(state=='classified' and direction==target)}
+        rows[condition].append(row)
+        if decision and phase=='original':
+            # What the original choice said, even when some part of the answer failed.
+            # Keep this diagnostic separate from the strict-delivery score.
+            item = (answer or {}).get('wire_answer',{}).get('prediction')
+            value = item.get('direction') if isinstance(item,dict) else None
+            status = 'classified' if value in dp.DIRECTIONS else 'abstained' if answer else 'missing'
+            raw_choices.append({'case':case,'state':status,'direction':value or 'unknown',
+                                'hit':int(status=='classified' and value==target)})
         if condition == 'individual_memory':
             predictions = {'last_same_industry': persistence(history, hidden['holdout']['industry'], cutoff),
                            **{'constant_'+v: v for v in ('promoter', 'passive', 'detractor')}}
+            if decision:
+                vw.require(all(r['industry']==hidden['holdout']['industry'] for r in history),
+                           'Baseline and target industries differ')
+                card = ab.card(history,hidden['holdout']['industry'])
+                predictions['visible_survey_mode_latest_tiebreak_v1'] = dp.history_mode(card)['direction']
             for name, value in predictions.items():
                 baselines[name].append({'case': case, 'state': 'abstained' if value == 'unknown' else 'classified', 'hit': int(value == target)})
     results = {k: rates(v) for k, v in (rows | baselines).items()}
@@ -224,7 +272,19 @@ def attitude(run_dir, judge_dir, phase='original', *, model_phases_ended=False):
         for r in rows['individual_memory']:
             values.setdefault((r['case'], 'individual_memory'), []).append(r['hit'])
         comparisons[name] = vw.paired_summary(values)
-    return {'phase': phase, 'analysis_origin': 'posthoc_descriptive', 'metrics': results,
+    extra = {}
+    if decision:
+        extra['repeats'] = repeat_summary(rows['individual_memory'])
+        extra['target_counts_by_user'] = dict(Counter(j['hidden_segment'] for j in judges.values()))
+        if raw_choices:
+            extra['raw_choice_diagnostic_not_delivery'] = rates(raw_choices)
+        for group in ('fresh_holdout','visible_challenge'):
+            cases = {case for case, j in judges.items() if j.get('group')==group}
+            if cases:
+                extra.setdefault('by_selection',{})[group] = {
+                    k:rates([row for row in values if row['case'] in cases])
+                    for k,values in (rows|baselines).items()}
+    return {**extra, 'phase': phase, 'analysis_origin': 'posthoc_descriptive', 'metrics': results,
             'memory_vs_simple_baselines': comparisons, 'automatic_model_calls': 0,
             'synthetic_run': run['model_config']['synthetic'], 'independent_human_review': False,
             'interpretation': 'Strict delivery hits count missing/invalid/unknown as zero. Coverage and conditional hits are separate. Missing finals are not proof about predictive ability. Bootstrap resamples users, not repeats. No efficacy verdict.'}

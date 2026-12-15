@@ -1,5 +1,15 @@
 # 可选：使用现有 ChatGPT 套餐执行试验
 
+alpha.16 的 v5 批试请按[当前验证指南](validation-alpha16.md)生成配置和 19 份源码快照。本文后面的早期 JSON 样例及旧版 schema 仅用于复核历史运行。
+
+开始前核对[官方套餐说明](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)和当前账号的[用量设置](https://chatgpt.com/settings/usage)。若要求零额外支出，需确认用量覆盖、超限使用积分和自动充值均关闭，并留意组织设置。仅凭脚本没有付费回退或拿到成功响应无法证明账号费用状态。无法确认就停止外部请求。
+
+授权过期时可按[官方登录流程](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)显式重新登录同一账号。仅在原授权目录与主体一致时更新凭据。不自动续跑已停止的批次。
+
+```bash
+python3 scripts/chatgpt_plan.py reauthorize --credential-dir /private/tmp/plan-auth
+```
+
 证据准备和校验在本地运行，常规访谈与来源复核使用当前宿主模型。Skill不要求额外付费API；宿主套餐用户消耗套餐，其他接入方式依其自身计费，不能保证所有宿主都免费。仅在用户明确要求外部模型执行时使用此适配器；Sign in with ChatGPT 的可用性和额度取决于实际账号。授权成功不保证足够完成整批。
 
 本适配器仅使用用户为本应用单独授权的 OAuth 套餐范围，连接官方 `/v1/responses`。不读取 `OPENAI_API_KEY`，不读取 Codex 登录凭证，不充值，不切换按量 API 计费。账号不支持、额度不足、服务错误或结果不完整时停止新请求，没有自动重试。重新授权也不能绕过额度限制。

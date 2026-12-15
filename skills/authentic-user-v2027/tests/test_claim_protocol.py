@@ -40,7 +40,8 @@ class TypedProtocolTests(unittest.TestCase):
             w=copy.deepcopy(self.wire);w['facts']=[fact]
             with self.assertRaises(typed.ProtocolError):typed.render(self.evidence,w)
     def test_empty_and_garbled_feedback_cannot_support_substantive_facts(self):
-        for text in ('性价比： 商家服务： 车辆状况：','������','   '):
+        template=' '.join(label+'：' for label in ('补充说明','车辆状况','性价比','商家服务'))
+        for text in (template, '\ufffd'*6,'   '):
             rows=[{'id':'E001','text':text}];w={'protocol_version':2,'facts':[{'evidence_id':'E001','field':'text'}],'inferences':[],'direction':'unknown','unknowns':[]}
             with self.assertRaises(typed.ProtocolError):typed.render(rows,w)
     def test_unknown_requires_no_fake_local_citation(self):

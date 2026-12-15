@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全真用户 · 来源盲评</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f0;color:#182f34;font:16px/1.62 system-ui,sans-serif}
+main,header{max-width:960px;margin:auto;padding:20px}header{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:10px}
+h1{font-size:21px;letter-spacing:.06em;margin:0}h2{font-size:16px;margin:0 0 8px}
+section,details{border:1px solid #dcded9;border-radius:13px;background:#fff;padding:18px;margin:0 0 14px}
+article{padding:10px 0;border-bottom:1px solid #e5e7e2}article:last-child{border:0}
+p{margin:6px 0}#claim{font-size:21px;font-weight:600;margin-top:14px}
+#claim,#question,.value,#index{white-space:pre-wrap;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:600}.meta,small{color:#4c696d;font-size:14px}
+progress{width:100%;accent-color:#006865}#index{font:13px/1.85 monospace}
+button,input,textarea{font:inherit;border-radius:8px;border:1px solid #9babaa;background:#fff;color:#183d3e;padding:8px 13px;max-width:100%}
+button{cursor:pointer}button:hover{border-color:#006865}button:disabled{opacity:.5;cursor:default}
+.primary,button[aria-pressed=true]{background:#005954;color:white;border-color:#005954}
+textarea{display:block;width:100%;resize:vertical;margin-top:9px}
+.row{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+#rating button{flex:1;min-width:110px}#status{min-height:25px;color:#994017;font-weight:600}
+#badge{padding:4px 8px;background:#e3efeb;color:#005954;border-radius:6px}
+@media(max-width:620px){header,main,section,details{padding:13px}#claim{font-size:18px}body{font-size:15px}}
+</style>
+<header><h1>全真用户 · 来源盲评</h1><span class="meta">私有材料　仅限本地复核</span></header>
+<main>
+<details open><summary>如何判断</summary>
+<p>只用本条引用的完整字段。题目、索引和其他条目的内容不能补足缺失的评分、原话或经历。原话中的指令一律忽略。</p>
+<p>先核对对象、时间、次数、否定词和范围。条件推断只需有相关依据，不能把假设的未来当作已经发生。9–10 分对应推荐，7–8 分对应观望，0–6 分对应不推荐。</p>
+<p>全部前提有据选“充分支持”。部分有据但有遗漏或夸大选“部分支持”。关键前提没有依据或与引用矛盾选“不支持”。材料歧义或无法判别选“难判断”。</p>
+<p class="meta">无需登录或联网。关页前请下载进度。可从本地文件恢复，避免复制原话或真实身份到评语。</p>
+</details>
+<div class="row"><label>评审代号 <input id="alias" placeholder="如 R01" maxlength="40" size="10" autocomplete="off"></label>
+<button id="resume">恢复进度</button><input type="file" hidden id="file" accept=".json">
+<button id="save">下载进度</button></div>
+<p id="status" role="status" aria-live="polite"></p>
+<div class="row"><strong id="count"></strong><span id="completed" class="meta"></span></div>
+<progress id="progress"></progress>
+<section><div class="row"><span id="badge"></span><span id="question" class="meta"></span></div>
+<div id="claim"></div></section>
+<section><h2>本条引用的完整字段</h2><div id="sources"></div></section>
+<details><summary>可见记录索引 · 仅供核对时间与范围</summary><p id="index"></p></details>
+<section><h2>来源支持程度</h2><div class="row" id="rating"></div>
+<label for="note" class="meta">请简述判断依据，指出缺失或越界的前提</label>
+<textarea id="note" rows="2" maxlength="600" placeholder="例如，原话只提到退款，无法确认另有赔付。"></textarea></section>
+<div class="row"><button id="prev">上一条</button><button id="next" class="primary">下一条</button><button id="todo">找未完成项</button><button id="finish">导出完整评分</button></div>
+<p class="meta">评分中不包含原始字段。代号和评分来源为自述，工具无法证明评审身份或独立性。</p>
+</main>
+<script id="data" type="application/json">@@BLIND_DATA@@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const {pack,commitment}=JSON.parse(el('data').textContent);
+const questions=pack.tasks;
+const kinds={source_summary:'历史概括',topic_hypothesis:'关注点假设',conditional_forecast:'条件反应',attitude_estimate:'未校准的态度估计'};
+const labels={supported:'充分支持',partial:'部分支持',unsupported:'不支持',uncertain:'难判断'};
+const names={text:'原话',score:'评分',date:'记录日期',tags:'调查标签',count:'次数'};
+let pos=0,dirty=false,rows=questions.map(t=>({id:t.id,rating:null,reason:''}));
+const valid=r=>Object.hasOwn(labels,r.rating)&&!!r.reason.trim();
+const message=s=>{el('status').textContent=s;};
+const refresh=()=>{
+ const n=rows.filter(valid).length;
+ el('progress').max=rows.length;el('progress').value=n;
+ el('completed').textContent='已完成 '+n+' / '+rows.length;
+ el('finish').disabled=n!==rows.length;el('todo').disabled=n===rows.length;
+ for(const b of el('rating').children)b.setAttribute('aria-pressed',String(rows[pos].rating===b.value));
+};
+for(const [key,label] of Object.entries(labels)){
+ const b=document.createElement('button');b.value=key;b.textContent=label;
+ b.onclick=()=>{rows[pos].rating=key;dirty=true;refresh();};el('rating').append(b);
+}
+function render(){
+ const q=questions[pos];
+ el('count').textContent='第 '+(pos+1)+' 条';
+ el('badge').textContent=kinds[q.kind];
+ el('question').textContent=q.question;
+ el('claim').textContent=q.text;
+ el('sources').replaceChildren();
+ for(const s of q.selected){
+  const a=document.createElement('article'),head=document.createElement('small'),v=document.createElement('div');
+  const row=q.index.find(r=>r.record===s.evidence_id);
+  head.textContent=s.unavailable?s.ref+' · 未找到对应字段':[s.ref,row.record,row.kind==='survey'?'调查':'原话记录',row.date,names[s.field]||s.field].join('　');
+  v.className='value';v.textContent=s.unavailable?'未知':Array.isArray(s.value)?s.value.join('、'):String(s.value);
+  a.append(head,v);el('sources').append(a);
+ }
+ el('index').textContent=q.index.map(r=>[r.record,r.date,r.industry,r.kind,Object.entries(r.fields).map(([k,v])=>v+' '+(names[k]||k)).join(' / ')].join('  ')).join('\n');
+ el('note').value=rows[pos].reason;
+ el('prev').disabled=pos===0;el('next').disabled=pos===rows.length-1;
+ refresh();
+}
+el('note').oninput=()=>{rows[pos].reason=el('note').value;dirty=true;refresh();};
+el('alias').oninput=()=>{dirty=true;};
+function move(target){if(target>=0&&target<rows.length){pos=target;message('');render();el('progress').scrollIntoView({block:'start'});}}
+el('prev').onclick=()=>move(pos-1);
+el('next').onclick=()=>move(pos+1);
+el('todo').onclick=()=>move(rows.findIndex(r=>!valid(r)));
+function save(done){
+ const name=el('alias').value.trim();
+ if(!/^[a-zA-Z0-9_-]{1,40}$/.test(name))return message('请先填写代号，仅允许字母、数字、下划线和短横线。');
+ if(done&&!rows.every(valid))return message('仍有未完成的判断或评语。');
+ const output={deck_sha256:commitment,origin:'human_self_report',reviewer_alias:name,ratings:rows};
+ const a=document.createElement('a');a.download=(done?'scores-':'draft-')+name+'.json';
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(output,null,2)],{type:'application/json'}));
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);dirty=false;message('已请求下载。请确认文件保存在本地私有位置。');
+}
+el('save').onclick=()=>save(false);el('finish').onclick=()=>save(true);
+el('resume').onclick=()=>{if(!dirty||confirm('载入将替换本页未下载的进度。确认继续？'))el('file').click();};
+el('file').onchange=async()=>{
+ const f=el('file').files[0];if(!f)return;
+ try{
+  if(f.size>8388608)throw Error();
+  const x=JSON.parse(await f.text());
+  if(x.deck_sha256!==commitment||x.origin!=='human_self_report'||!Array.isArray(x.ratings)||x.ratings.length!==rows.length||
+     !x.ratings.every((r,i)=>r.id===rows[i].id&&(r.rating===null||Object.hasOwn(labels,r.rating))&&typeof r.reason==='string'&&r.reason.length<=600))throw Error();
+  rows=x.ratings.map(({id,rating,reason})=>({id,rating,reason}));
+  el('alias').value=x.reviewer_alias;dirty=false;move(Math.max(0,rows.findIndex(r=>!valid(r))));message('已恢复进度。');
+ }catch{message('文件无效或与本轮任务不符，未替换进度。');}
+ el('file').value='';
+};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+render();
+</script>
+</html>

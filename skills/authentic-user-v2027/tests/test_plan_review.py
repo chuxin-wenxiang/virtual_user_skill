@@ -138,6 +138,20 @@ class PlanReviewTests(unittest.TestCase):
     if decision_mixed:
      for status in ('kept','semantic_withdrawal','boundary_policy_withdrawal','review_pending'):self.assertGreater(totals[status],0)
      self.assertFalse(a['all_atom_reviews_valid']);self.assertFalse(a['all_assessments_usable'])
+     import source_blind as sb
+     deck=root/'blind-deck'
+     sb.export(rd,deck)
+     sheet=au.read_object(deck/'reviewer/blank.json')
+     sheet.update(origin='synthetic_test',reviewer_alias='fixture')
+     for rating in sheet['ratings']:
+      rating.update(rating='supported',reason='Synthetic join check')
+     vw.save(root/'ratings.json',sheet)
+     sb.seal(rd,deck,root/'ratings.json',root/'sealed.json')
+     joined=sb.report(rd,deck,root/'sealed.json',root/'joined.json')
+     for status in ('kept','semantic_withdrawal','boundary_policy_withdrawal','review_pending'):
+      self.assertEqual(totals[status],joined['table'][status]['supported'])
+     self.assertEqual(joined['supported_semantic_withdrawals'],totals['semantic_withdrawal'])
+     self.assertFalse(au.read_object(root/'joined.json')['reviewer_identity_verified'])
     if decision_tamper:
      path=final_paths[0];original=path.read_bytes();derived=au.read_object(path)
      derived['component_decisions'][0]['status']='semantic_withdrawal'

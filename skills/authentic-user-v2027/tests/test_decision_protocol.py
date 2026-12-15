@@ -188,6 +188,55 @@ class DecisionTests(unittest.TestCase):
         self.w['reactions'][0]['source_refs'].append(ref(self.e,'E003','score'))
         p.validate(self.e,self.w,'individual_memory','rental')
 
+    def test_continued_category_needs_the_actual_matching_score(self):
+        r=self.w['reactions'][0]
+        for label, supported in [('推荐',False), ('不推荐',True), ('观望',False), ('detractor',True)]:
+            r['text']='如果未按约定办理，可能继续给出'+label+'类别。'
+            r['source_refs']=[ref(self.e,'E003','score')]
+            out,_=p.precheck(self.e,self.w,'individual_memory','rental')
+            self.assertEqual(bool(out['reactions']), supported)
+            self.assertEqual(out['prediction'], self.w['prediction'])
+        self.e.append(dict(self.e[2],id='E005',industry='train'))
+        r['source_refs']=[ref(self.e,'E005','score')]
+        with self.assertRaisesRegex(p.ProtocolError,'same-industry category'):
+            p.validate(self.e,self.w,'individual_memory','rental')
+
+    def test_persistence_is_a_low_confidence_opt_in_with_complete_support(self):
+        self.w['prediction']['reason']=p.PERSISTENCE
+        wire=copy.deepcopy(self.w)
+        out=p.render(self.e,self.w,'individual_memory','rental')
+        self.assertIn('最近一次同业调查为0分',out['answer'])
+        self.assertEqual(out['direction'],'detractor')
+        self.assertEqual(self.w,wire)
+        task=review.task(self.e,wire,'individual_memory','rental')
+        self.assertEqual(len(task['atom_bindings'][-1]['clauses']),3)
+        for update in [{'direction':'passive'},{'confidence':'medium'},
+                       {'source_refs':[ref(self.e,'E001','score')]},
+                       {'source_refs':[ref(self.e,'E003','score'),ref(self.e,'E004','text')]},
+                       {'reason':p.PERSISTENCE+' extra'}]:
+            invalid=copy.deepcopy(wire);invalid['prediction'].update(update)
+            result,log=p.precheck(self.e,invalid,'individual_memory','rental')
+            self.assertIsNone(result['prediction'])
+            self.assertEqual(log['component_errors'][0]['component_path'],['prediction'])
+            self.assertEqual(result['reactions'], wire['reactions'])
+        wire['prediction']=None
+        self.assertEqual(p.render(self.e,wire,'individual_memory','rental')['direction'],'unknown')
+
+    def test_persistence_checks_same_time_duplicates_conflicts_and_mode(self):
+        self.e.append(dict(self.e[2],id='E005',tags=['其他']))
+        self.w['prediction']['reason']=p.PERSISTENCE
+        with self.assertRaisesRegex(p.ProtocolError,'Persistence'):
+            p.validate(self.e,self.w,'individual_memory','rental')
+        self.w['prediction']['source_refs'].append(ref(self.e,'E005','score'))
+        mode=p.render(self.e,self.w,'individual_memory','rental')['history_mode']
+        self.assertEqual(mode['direction'],'detractor')
+        self.assertEqual(sum(mode['counts'].values()),2)
+        self.e[-1]['score']=1  # Same category, different scores: still a conflict.
+        with self.assertRaisesRegex(p.ProtocolError,'Persistence'):
+            p.validate(self.e,self.w,'individual_memory','rental')
+        self.assertEqual(p.history_mode(baseline.card(self.e,'rental'))['direction'],'promoter')
+        self.assertEqual(p.history_mode(baseline.card([]))['direction'],'unknown')
+
     def test_continued_experience_is_not_automatically_a_continued_nps_category(self):
         self.w['reactions'][0]['text']='如果办理仍未符合约定，可能给出不推荐类别。'
         p.validate(self.e,self.w,'individual_memory','rental')
@@ -269,6 +318,46 @@ class DecisionInputTests(unittest.TestCase):
         for row in prompts.values():
             u=row['payload']['user_context']
             self.assertEqual(u['baseline'],baseline.card(u['evidence'],u['target_industry']))
+
+    def test_extra_payload_or_record_fields_and_hidden_prompt_injection_fail_closed(self):
+        path=self.inputs/'S001/M/Q2.txt'
+        header,payload=vw.decode_prompt(path.read_text())
+        protocol=vw.au.read_object(self.inputs/'protocol.json')
+        def verify(h, body):
+            vw.check_decision_prompt(h,h+json.dumps(body,ensure_ascii=False,indent=2)+'\n',body,protocol)
+        verify(header,payload)
+        for mutate in (lambda d:d.update(question='wrong'),
+                       lambda d:d['user_context'].update(hidden_segment='unknown'),
+                       lambda d:d['user_context']['evidence'][0].update(buyer_id='demo'),
+                       lambda d:d['user_context']['evidence'][0].update(source_record_sha256='0'*64)):
+            item=copy.deepcopy(payload)
+            mutate(item)
+            with self.assertRaises(vw.au.InputError):
+                verify(header,item)
+        with self.assertRaises(vw.au.InputError):
+            verify('injected'+header,payload)
+
+    def test_visible_challenge_rank_is_independent_of_target(self):
+        from unittest.mock import patch
+        ranked=sorted([{'buyer_id':'demo'+str(i),'industry':'rental','cutoff':'2026-01-01'}
+                       for i in range(8)],key=lambda c:vp.digest({'seed':'fresh-user-v1','buyer_id':c['buyer_id']}))
+        protocol={'challenge_selection':'yes','record_selection_policy':'question_recent_context_v1',
+                  'evidence_max_records':24,'evidence_max_chars':40000}
+        def visible(root, name, *args, **kwargs):
+            index=next(i for i,v in enumerate(ranked) if v['buyer_id']==name)
+            self.assertGreaterEqual(index,2)
+            rows=history()
+            if index!=4:
+                rows[0]['score'],rows[2]['score']=0,10
+            return {'evidence':rows,'capability':{'level':'limited_attitude' if index==2 else 'individual_memory'}}
+        with patch.object(vp.au,'prepare',side_effect=visible):
+            result=vp.choose_fresh(None,ranked,4,protocol)
+            self.assertEqual([v for g,v in result],[ranked[i] for i in (0,1,4,3)])
+            self.assertEqual([g for g,v in result],['fresh_holdout']*2+['visible_challenge']*2)
+            for c in ranked:c.update(hidden_segment='detractor',holdout={'score':2})
+            self.assertEqual(vp.choose_fresh(None,ranked[::-1],4,protocol),result)
+            with self.assertRaises(vw.au.InputError):
+                vp.choose_fresh(None,ranked[:4],4,protocol)
 
     def test_baseline_tamper_is_rejected_even_with_prompt_hashes_updated(self):
         path=self.inputs/'S001/M/Q2.txt';header,payload=vw.decode_prompt(path.read_text())

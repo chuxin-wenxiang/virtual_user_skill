@@ -1,0 +1,75 @@
+{
+  "review_version": 4,
+  "evidence_sha256": "7c800c9f734998d0a79b6a158292794a73339d534df6fe5bacfda76a2716473e",
+  "wire_sha256": "a84f89e9440d305e43e35b0eb608b9a0b906f4dfa81119699a1481b2c83cc28e",
+  "items": [
+    {
+      "atom_index": 0,
+      "clauses": [
+        {
+          "clause_index": 0,
+          "role": "topic_hypothesis",
+          "premise": "grounded",
+          "scope": "within_source",
+          "inference": "bounded_hypothesis",
+          "source_refs": [
+            "F004",
+            "F016"
+          ],
+          "issue": "none",
+          "problem_span": "",
+          "reason": "两条原话分别提及退改限制和明示条件后的感受。"
+        }
+      ]
+    },
+    {
+      "atom_index": 1,
+      "clauses": [
+        {
+          "clause_index": 0,
+          "role": "topic_hypothesis",
+          "premise": "grounded",
+          "scope": "within_source",
+          "inference": "bounded_hypothesis",
+          "source_refs": [
+            "F010"
+          ],
+          "issue": "none",
+          "problem_span": "",
+          "reason": "原话关注到付款环节才出现的费用，未声称强于其他因素。"
+        }
+      ]
+    },
+    {
+      "atom_index": 2,
+      "clauses": [
+        {
+          "clause_index": 0,
+          "role": "future_condition",
+          "premise": "grounded",
+          "scope": "within_source",
+          "inference": "bounded_hypothesis",
+          "source_refs": [
+            "F016"
+          ],
+          "issue": "none",
+          "problem_span": "",
+          "reason": "原话中有提前说明退改条件的依据。"
+        },
+        {
+          "clause_index": 1,
+          "role": "future_consequence",
+          "premise": "grounded",
+          "scope": "within_source",
+          "inference": "bounded_hypothesis",
+          "source_refs": [
+            "F016"
+          ],
+          "issue": "none",
+          "problem_span": "",
+          "reason": "原话表达放心，未来仍仅作条件假设。"
+        }
+      ]
+    }
+  ]
+}

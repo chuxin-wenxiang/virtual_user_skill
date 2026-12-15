@@ -48,7 +48,14 @@ class AttributionTests(unittest.TestCase):
  def test_fresh_target_gap_empty_duplicate_and_distinct_content(self):
   records=[{'kind':'verbatim','industry':'rental','date':'2025-01-01','text':'取还很方便，车辆干净整洁。'}, {'kind':'verbatim','industry':'rental','date':'2025-02-01','text':'价格优惠，费用清楚。'}]
   c={'industry':'rental','holdout':{'date':'2025-03-01','industry':'rental','text':'联系客服以后仍没有拿到取车地点。'}}
-  self.assertTrue(vp.fresh_target(c,records));c['holdout']['date']='2025-02-02';self.assertFalse(vp.fresh_target(c,records));c['holdout']['date']='2025-03-01';c['holdout']['text']=records[0]['text'];self.assertFalse(vp.fresh_target(c,records));c['holdout']['text']='性价比：商家服务：';self.assertFalse(vp.fresh_target(c,records))
+  self.assertTrue(vp.fresh_target(c,records))
+  c['holdout']['date']='2025-02-02'
+  self.assertFalse(vp.fresh_target(c,records))
+  c['holdout']['date']='2025-03-01'
+  c['holdout']['text']=records[0]['text']
+  self.assertFalse(vp.fresh_target(c,records))
+  c['holdout']['text']=''.join(heading+'：' for heading in ('评价内容','性价比','商家服务'))
+  self.assertFalse(vp.fresh_target(c,records))
 
  def test_generic_multilingual_praise_is_not_a_reason_target(self):
   self.assertFalse(vp.target_has_reason_signal('Very good! 很好，很不错！'))

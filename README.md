@@ -1,16 +1,23 @@
 # virtual_user_skill
 
-## v2027 preview
+## v2027 individual-memory preview
 
-[Individual-memory Skill](skills/authentic-user-v2027/README.md), version `2027.0.0-alpha.15`, keeps the AI next-NPS estimate, conditional reactions and script-computed historical baseline separate. Each component has its own selected sources; a baseline never fills an AI abstention. Full source anchors are extracted by scripts.
+[Download alpha.16](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.16) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
-The alpha.13 frozen trial completed 64 generations and 16 source-review batches on eight previously unused users: 41/64 raw strict imports, 64 derived files, and five isolated pending component reviews. Attitude hits were 10/16 raw and 5/16 final, versus 16/16 for both persistence and constant-promoter baselines. All held-out categories were promoter. Source-first assistant ratings still found three partially supported final components, or eight under a stricter sensitivity review. **Predictive improvement and independent human validation remain unproven.** See the [complete results and limits](skills/authentic-user-v2027/references/pilot-20261031-decision.md).
+The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
 
-Alpha.14 fixes misplaced category estimates, unsupported category continuation, conflicting unknown codes and metadata anchors. Review receives a value-free structural/date index and an explicit NPS mapping; uncertainty qualifications are separated from missing-history claims. All 213 offline checks pass. These are post-trial fixes and seen-data replays, with no additional model requests or claim of new independent effectiveness. Original trial files and the alpha.13 release remain unchanged.
+Try the offline synthetic demo from the repository root with Python 3.10 or newer.
 
-Ordinary use runs on the host model without requiring a separately purchased API. Real archives, inputs, hidden answers and credentials stay local. The [open-source review](docs/v2027-open-source-review-20261031.md) records useful methods and their limits. Prior incomplete trials and the existing implementation below remain available.
+```bash
+cd skills/authentic-user-v2027
+python3 scripts/interview.py demo --dir outputs/first-demo
+```
 
-Alpha.15 fixes explicit overclaim rejections being misclassified as pending, and prevents historical claims from passing under a bounded-hypothesis label. Component decisions and reproducible process counts now distinguish semantic rejection, boundary policy and incomplete review. Doctor enforces Python 3.10+. 230 offline checks pass; this iteration makes no external model requests and establishes no new real-user accuracy. See the [iteration record](skills/authentic-user-v2027/references/iteration-20261215.md).
+To see how a change in the speaker affects a recommendation, [compare the two hotel scenarios](skills/authentic-user-v2027/examples/change-demo.md). Run `python3 scripts/replay_updates.py --dir outputs/changes` in the Skill directory to replay 16 synthetic answers and reviews offline.
+
+Historical quotes helped distinguish paired feedback in a local retrieval test. We have **no reliable evidence of better individual prediction or independently verified simulation accuracy**. A local 737-user test of statistical models and a retrospective review of older generated answers found no clear predictive advantage. The latest synthetic checks exercise attribution and updates when a speaker changes their stated preference. See the [previous completed eight-user trial](skills/authentic-user-v2027/references/pilot-20261031-decision.md) and the [open-source review](docs/v2027-open-source-review-20261031.md).
+
+## Earlier implementation
 
 > **AI virtual users powered by 54k+ real, anonymized user-research scenarios.**
 > Stop interviewing prompt-engineered personas. Start talking to ones built from actual data.

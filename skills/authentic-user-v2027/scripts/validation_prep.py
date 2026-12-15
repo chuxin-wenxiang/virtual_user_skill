@@ -14,6 +14,7 @@ import authentic_user as au
 
 TAG_COMPARISON = 'historical_tags_vs_memory'
 MEMORY_COMPARISON = 'memory_vs_computed_baselines'
+DECISION_QUESTION = "请估计预先留出的下一条{industry}NPS记录的评价类别：推荐、观望还是不推荐；证据不足可未知。另列什么条件可能改变态度，不把条件成立当作已发生，也不把评价当作实际购买或推荐行为。"
 
 PROTOCOL = {
     "protocol_version": "historical-tags-v1",
@@ -205,8 +206,45 @@ def baseline_tags(memory):
             for index, ((industry, tag), count) in enumerate(sorted(counts.items()), 1)]
 
 
+def challenge_rank(context):
+    """Use only the visible Q2 capability and trajectory. Lower rank has priority."""
+    if context['capability']['level'] != 'individual_memory':
+        return None
+    card = context['baseline']
+    if card['direction'] in ('passive', 'detractor'):
+        return 0
+    if card['direction'] == 'promoter' and card['category_changes']:
+        return 1
+    return None
+
+
+def choose_fresh(root, candidates, number, protocol):
+    ranked = sorted(candidates, key=lambda c: digest({'seed':'fresh-user-v1','buyer_id':c['buyer_id']}))
+    if len(ranked) < number or len(set(c['buyer_id'] for c in ranked)) != len(ranked):
+        raise au.InputError('Not enough unseen users under preregistered target quality rules')
+    if 'challenge_selection' not in protocol:
+        return [('fresh_holdout', c) for c in ranked[:number]]
+    import attitude_baseline as baseline
+    selected = [('fresh_holdout', c) for c in ranked[:number//2]]
+    choices = []
+    for c in ranked[number//2:]:
+        industry = c['industry']
+        question = DECISION_QUESTION.format(industry=au.INDUSTRIES[industry])
+        memory = au.prepare(root, c['buyer_id'], question, cutoff=c['cutoff'], industry=industry,
+                            max_records=protocol['evidence_max_records'], max_chars=protocol['evidence_max_chars'],
+                            selection_policy=protocol['record_selection_policy'])
+        rank = challenge_rank({'capability':memory['capability'],
+                               'baseline':baseline.card(memory['evidence'], industry)})
+        if rank is not None:
+            choices.append((rank, c))
+    if len(choices) < number//2:
+        raise au.InputError('Not enough eligible visible challenges after the unstratified draw')
+    return selected + [('visible_challenge', c) for _, c in sorted(choices, key=lambda row:row[0])[:number//2]]
+
+
 def build(root, input_dir, judge_dir, per_group=2, repeats=2, include_zero=False, excluded_ids=None, fresh_holdout=False, response_protocol=None,
-          comparison_kind=TAG_COMPARISON, selection_policy='question_recent_context_v1', max_records=100, max_chars=40000):
+          comparison_kind=TAG_COMPARISON, selection_policy='question_recent_context_v1', max_records=100, max_chars=40000,
+          visible_challenge=False, reserved_ids=None):
     import record_selection as rs
     if comparison_kind not in (TAG_COMPARISON, MEMORY_COMPARISON) or selection_policy not in rs.POLICIES:
         raise au.InputError('Unsupported comparison or selection policy')
@@ -218,6 +256,11 @@ def build(root, input_dir, judge_dir, per_group=2, repeats=2, include_zero=False
         raise au.InputError("Unsupported preparation response protocol")
     if type(repeats) is not int or not 1 <= repeats <= 5:
         raise au.InputError("repeats must be 1–5")
+    if visible_challenge and not (fresh_holdout and include_zero and response_protocol == 'decision-bound-v5'
+                                  and selection_policy == rs.NAME and excluded_ids):
+        raise au.InputError('Visible challenges require fresh v5, exclusions, current selection and zero scores')
+    if reserved_ids is not None and (not fresh_holdout or not reserved_ids or set(reserved_ids) & set(excluded_ids or [])):
+        raise au.InputError('Reserved users must be nonempty, fresh and disjoint from previous users')
     inputs, judges = Path(input_dir).expanduser().resolve(), Path(judge_dir).expanduser().resolve()
     if inputs.is_relative_to(judges) or judges.is_relative_to(inputs):
         raise au.InputError("Generation inputs and hidden judge material must be in separate directories")
@@ -248,7 +291,13 @@ def build(root, input_dir, judge_dir, per_group=2, repeats=2, include_zero=False
         shared = decision.INSTRUCTIONS + sr.MAP_INSTRUCTIONS + "\nINPUT_JSON:\n"
         protocol.update(protocol_version="fresh-user-decision-bound-v5",response_protocol=response_protocol,source_map_protocol=sr.MAP_VERSION,baseline_protocol="last_same_industry_v1",prediction_target="preregistered_next_heldout_same_industry_nps_record")
         protocol["questions"] = dict(protocol["questions"])
-        protocol["questions"]["Q2"] = "请估计预先留出的下一条{industry}NPS记录的评价类别：推荐、观望还是不推荐；证据不足可未知。另列什么条件可能改变态度，不把条件成立当作已发生，也不把评价当作实际购买或推荐行为。"
+        protocol["questions"]["Q2"] = DECISION_QUESTION
+        if visible_challenge:
+            protocol['challenge_selection'] = 'half_unstratified_then_visible_nonpromoter_then_changed_v1'
+        if reserved_ids is not None:
+            protocol['reserved_set_sha256'] = digest(sorted(reserved_ids))
+        if excluded_ids:
+            protocol['excluded_set_sha256'] = digest(sorted(excluded_ids))
     protocol["pilot_excludes_zero"] = not include_zero
     protocol["repeats_per_question_condition"] = repeats
     if comparison_kind == MEMORY_COMPARISON:
@@ -256,14 +305,16 @@ def build(root, input_dir, judge_dir, per_group=2, repeats=2, include_zero=False
                         scoring='User-level descriptive scores and paired Q2 comparison with computed baselines; missing, invalid and abstained responses stay in the planned denominator',
                         computed_attitude_baselines=['last_same_industry', 'constant_promoter', 'constant_passive', 'constant_detractor'],
                         persistence_ties='Latest same-industry survey timestamp; conflicting scores abstain; zero valid; no verbatim double count')
+    if response_protocol == 'decision-bound-v5':
+        protocol['computed_attitude_baselines'].append('visible_survey_mode_latest_tiebreak_v1')
     # Freeze question/scoring content before any holdout material is inspected.
     protocol_sha = digest(protocol)
     candidates, summary = scan(root, include_zero, excluded_ids, fresh_holdout)
     summary["excluded_previous_users"]=len(excluded_ids or set())
     if fresh_holdout:
-        ranked=sorted(candidates,key=lambda c:digest({"seed":"fresh-user-v1","buyer_id":c['buyer_id']}))
-        if len(ranked)<4*per_group:raise au.InputError("Not enough unseen users under preregistered target quality rules")
-        selected=[('fresh_holdout',c) for c in ranked[:4*per_group]]
+        if reserved_ids is not None and set(c['buyer_id'] for c in candidates) != set(reserved_ids):
+            raise au.InputError('Fresh candidate pool differs from the reserved set')
+        selected = choose_fresh(root, candidates, 4*per_group, protocol)
     else:selected=choose(candidates,per_group)
     # Case order must not reveal the quota/group assignment to the generator.
     selected.sort(key=lambda item: digest({"seed": "blind-case-order-v1", "buyer_id": item[1]["buyer_id"]}))
@@ -363,6 +414,15 @@ def reframe(source_dir, output_dir):
     return {"users":manifest["users"],"planned_calls":len(calls),"response_protocol":"typed-source-v2","same_visible_payloads":True}
 
 
+def id_set(path):
+    if not path:
+        return None
+    values = au.read_object(path).get('ids')
+    if not isinstance(values, list) or not values or not all(isinstance(i, str) and i.strip() == i and i for i in values) or len(values) != len(set(values)):
+        raise au.InputError('Expected nonempty distinct string ids array')
+    return set(values)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("scan", "audit-selection", "build", "reframe"))
@@ -378,8 +438,16 @@ def main():
     parser.add_argument('--selection-policy', choices=('question_recent_context_v1', 'question_token_overlap_then_recency'), default='question_recent_context_v1')
     parser.add_argument('--max-records', type=int, default=100)
     parser.add_argument('--max-chars', type=int, default=40000)
+    parser.add_argument('--fresh-holdout', action='store_true')
+    parser.add_argument('--visible-challenge', action='store_true')
+    parser.add_argument('--exclude-file')
+    parser.add_argument('--reserved-file')
     args = parser.parse_args()
     try:
+        if (args.fresh_holdout or args.visible_challenge or args.exclude_file or args.reserved_file) and args.command != 'build':
+            raise au.InputError('Sampling options are only valid for build')
+        if args.fresh_holdout and not args.exclude_file:
+            raise au.InputError('Fresh build requires previous user exclusions')
         if args.command == "reframe":
             if not args.source_input_dir or not args.input_dir:
                 raise au.InputError("Reframe requires source-input-dir and input-dir")
@@ -395,7 +463,11 @@ def main():
                 raise au.InputError("build requires --input-dir and --judge-dir")
             result = build(root, args.input_dir, args.judge_dir, args.per_group, args.repeats, args.include_zero,
                            response_protocol=args.response_protocol, comparison_kind=args.comparison,
-                           selection_policy=args.selection_policy, max_records=args.max_records, max_chars=args.max_chars)
+                           selection_policy=args.selection_policy, max_records=args.max_records, max_chars=args.max_chars,
+                           excluded_ids=id_set(args.exclude_file), fresh_holdout=args.fresh_holdout,
+                           visible_challenge=args.visible_challenge, reserved_ids=id_set(args.reserved_file))
+            if args.fresh_holdout:
+                result.pop('pool_summary')  # hidden strata stay inside the judge directory
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (au.InputError, OSError) as exc:

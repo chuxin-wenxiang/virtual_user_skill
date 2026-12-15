@@ -163,6 +163,11 @@ def candidates(root,calls,prompts,run):
 def execute(run_dir,credential_dir,consent_file,phase_config=None):
     directory,run,calls,prompts=vw.load_run(run_dir);root=directory.parent
     ap, ar = protocols(run); protocol = review_protocol(run)
+    if ap is decision_protocol:
+        vw.require(run.get('skill_version') == au.VERSION, 'Use the frozen source version for live review')
+    if (root/'live-status.json').exists():
+        state=au.read_object(root/'live-status.json')
+        vw.require(not state.get('status','').startswith('stopped_'), 'Generation stopped, no new requests')
     trial_audit.audit(directory)
     sources=phase_sources(run,phase_config)
     consent=au.read_object(consent_file)

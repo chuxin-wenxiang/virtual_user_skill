@@ -80,22 +80,32 @@ def verify_identity(id_token, client_id, nonce, jwks_uri):
         raise PlanStop(f"Identity signature/claims rejected ({type(exc).__name__})") from None
 
 
-def authorize(credential_dir, timeout=900):
+def authorize(credential_dir, timeout=900, *, reauthorize=False):
     root = Path(credential_dir).expanduser()
     if root.is_symlink():
         raise PlanStop("Symlink credential directory rejected")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
+    saved = None
     if (root / "credentials.json").exists():
-        PlanClient(root)
-        return {"status": "existing_plan_credentials_present", "new_login_started": False}
+        saved = PlanClient(root).profile
+        if not reauthorize:
+            return {"status": "existing_plan_credentials_present", "new_login_started": False,
+                    "current_access_unexpired": saved["saved_at_unix"] + saved["expires_in"] > time.time() + 90,
+                    "service_access_verified": False}
+    elif reauthorize:
+        raise PlanStop("Reauthorization requires an existing registration; use authorize for first sign-in")
     host_path = root / "host.json"
+    if host_path.is_symlink() or (saved and not host_path.is_file()):
+        raise PlanStop("Existing registration requires its original local host ID")
     if host_path.exists():
         host = au.read_object(host_path)["ext_agent_host_id"]
         uuid.UUID(host.removeprefix("urn:uuid:"))
     else:
         host = "urn:uuid:" + str(uuid.uuid4())
         atomic_private(host_path, {"ext_agent_host_id": host})
+    if saved and (saved.get("ext_agent_host_id") != host or saved["client_id"] == "dynamic_agent_client"):
+        raise PlanStop("Registration and local host do not match")
     opener = urllib.request.build_opener(NoRedirect())
     with opener.open(ISSUER + "/.well-known/openid-configuration", timeout=25) as response:
         discovery = json.load(response)
@@ -123,16 +133,18 @@ def authorize(credential_dir, timeout=900):
             if parsed.path != "/auth/callback":
                 self.reply(404, "Not found")
                 return
-            query = urllib.parse.parse_qs(parsed.query)
-            if not hmac.compare_digest(query.get("state", [""])[0], state):
+            query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+            if (any(len(query.get(k, [])) > 1 for k in ("state", "code", "client_id", "error"))
+                    or not hmac.compare_digest(query.get("state", [""])[0].encode(), state.encode())):
                 self.reply(400, "Authorization state mismatch. Return to your client.")
                 return
             if "error" in query:
-                result.update(status="authorization_denied", error_code=query["error"][0])
+                result.update(status="authorization_denied")
                 self.reply(400, "Authorization was not completed. No inference was performed.")
                 return
-            code, client = query.get("code", [""])[0], query.get("client_id", [""])[0]
-            if not code or not client or client == "dynamic_agent_client":
+            code = query.get("code", [""])[0]
+            client = query.get("client_id", [saved["client_id"] if saved else ""])[0]
+            if not code or not client or client == "dynamic_agent_client" or (saved and client != saved["client_id"]):
                 result["status"] = "registration_incomplete"
                 self.reply(400, "Registration did not return an issued client ID.")
                 return
@@ -145,6 +157,8 @@ def authorize(credential_dir, timeout=900):
                 with opener.open(request, timeout=30) as response:
                     tokens = json.load(response)
                 identity = verify_identity(tokens["id_token"], client, nonce, discovery["jwks_uri"])
+                if saved and identity.get("sub") != saved["subject"]:
+                    raise PlanStop("Sign-in returned a different account")
                 scopes = set(tokens.get("scope", "").split())
                 if not SCOPES.issubset(scopes):
                     result["status"] = "plan_usage_not_authorized"
@@ -158,6 +172,9 @@ def authorize(credential_dir, timeout=900):
                            "token_type": tokens["token_type"], "expires_in": tokens.get("expires_in"),
                            "scopes": sorted(scopes), "saved_at_unix": int(time.time()),
                            "cost_policy": "existing_subscription_only_no_paid_fallback"}
+                PlanClient.validate_profile(profile)
+                if saved and au.read_object(root / "credentials.json") != saved:
+                    raise PlanStop("Session changed during sign-in")
                 atomic_private(root / "credentials.json", profile)
                 result.update(status="authorized", id_token_signature_verified=True,
                               plan_usage_scope_granted=True, paid_api_key_created=False, model_calls_performed=0)
@@ -173,10 +190,21 @@ def authorize(credential_dir, timeout=900):
              "ext_agent_host_id": host, "response_type": "code", "redirect_uri": redirect,
              "scope": "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
              "resource": API, "state": state, "nonce": nonce, "code_challenge_method": "S256", "code_challenge": challenge}
+    if saved:
+        query["client_id"] = saved["client_id"]
+        del query["agent_name_hint"]
+        if saved.get("id_token"):
+            query["id_token_hint"] = saved["id_token"]
     print(json.dumps({"status": "awaiting_browser_authorization", "expires_in_seconds": timeout}), flush=True)
-    webbrowser.open(ISSUER + "/api/accounts/authorize?" + urllib.parse.urlencode(query), new=2)
     deadline = time.monotonic() + timeout
     try:
+        # Do not log authorization URLs, even on browser errors.
+        try:
+            opened = webbrowser.open(ISSUER + "/api/accounts/authorize?" + urllib.parse.urlencode(query), new=2)
+        except Exception:
+            opened = False
+        if not opened:
+            raise PlanStop("Could not open the system sign-in page")
         while time.monotonic() < deadline and not result:
             server.handle_request()
     finally:
@@ -206,10 +234,10 @@ class PlanClient:
         self.lock = threading.Lock()
         self.opener = urllib.request.build_opener(NoRedirect())
         self.profile = au.read_object(self.path)
-        self._validate_profile()
+        self.validate_profile(self.profile)
 
-    def _validate_profile(self):
-        profile = self.profile
+    @staticmethod
+    def validate_profile(profile):
         if not isinstance(profile.get("scopes"), list) or not all(isinstance(s, str) for s in profile["scopes"]):
             raise PlanStop("Invalid plan scope record")
         if (profile.get("issuer") != ISSUER or not isinstance(profile.get("token_type"), str) or profile["token_type"].lower() != "bearer" or
@@ -267,9 +295,9 @@ class PlanClient:
                 if name in tokens:
                     updated[name] = tokens[name]
             updated.update(scopes=sorted(scopes), saved_at_unix=int(time.time()))
-            self.profile = updated
-            self._validate_profile()
+            self.validate_profile(updated)
             atomic_private(self.path, updated)
+            self.profile = updated
             return updated["access_token"]
 
     def _public_json(self, url):
@@ -353,14 +381,14 @@ def answer_schema():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("authorize", "models", "probe"))
+    parser.add_argument("command", choices=("authorize", "reauthorize", "models", "probe"))
     parser.add_argument("--credential-dir", required=True)
     parser.add_argument("--model", default="gpt-6-luna")
     parser.add_argument("--output")
     args = parser.parse_args()
     try:
-        if args.command == "authorize":
-            result = authorize(args.credential_dir)
+        if args.command in ("authorize", "reauthorize"):
+            result = authorize(args.credential_dir, reauthorize=args.command == "reauthorize")
             if args.output:
                 au.write_new(args.output, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
             print(json.dumps(result))

@@ -123,6 +123,16 @@ class ValidationReportTests(unittest.TestCase):
         self.assertEqual(report.persistence(rows, 'rental', cutoff), 'unknown')
         self.assertEqual(report.persistence(rows, 'intl_hotel', cutoff), 'unknown')
 
+    def test_consistency_never_counts_paired_abstentions_as_hits(self):
+        rows=[{'case':cid,'direction':direction,'state':'classified' if direction!='unknown' else 'abstained'}
+              for cid, values in {'a':['promoter','promoter'],'b':['promoter','passive'],
+                                  'c':['unknown','unknown'],'d':['passive']}.items() for direction in values]
+        result=report.repeat_summary(rows)
+        self.assertEqual(result['consistent_all_repeated'],1/3)
+        self.assertEqual(result['consistent_given_all_classified'],.5)
+        self.assertEqual(result['counts']['not_repeated'],1)
+        self.assertIsNone(report.repeat_summary(rows[-1:])['consistent_all_repeated'])
+
     def test_attitude_denominators_include_missing_invalid_and_abstentions(self):
         _, judges = vw.load_judges(self.fixture.judges, self.run)
         chosen_case = sorted(judges)[0]

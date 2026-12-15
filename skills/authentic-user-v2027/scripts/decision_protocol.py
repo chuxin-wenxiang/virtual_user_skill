@@ -10,16 +10,41 @@ NAME = 'decision-bound-v5'
 ProtocolError = old.ProtocolError
 require = old.require
 UNKNOWN = {k:v for k,v in old.UNKNOWN.items() if k not in ('review_pending','review_withdrawal')}
+UNKNOWN['no_clear_priority'] = '仅凭所选资料无法确定个人优先顺序。'
 UNKNOWN['no_supported_estimate'] = '未形成可交付的AI态度估计；历史基线及条件反应分别查看。'
 GROUPS = ('summaries','hypotheses','reactions')
 GROUP_LIMITS = {'summaries':1,'hypotheses':2,'reactions':2}
 LABELS = {'source_summary':'来源概括', 'topic_hypothesis':'关注点假设',
           'conditional_forecast':'条件反应', 'attitude_estimate':'AI态度估计（未校准）'}
 DIRECTIONS = {'promoter':'推荐', 'passive':'观望', 'detractor':'不推荐'}
-CATEGORY_TOKEN = r'(?:不推荐|推荐|观望|promoter|passive|detractor)(?=类别|类|方向|评价|[，；。、！？.!?\s]|$)'
+CATEGORY_TOKEN = r'(?:不推荐|(?<!不)推荐|观望|promoter|passive|detractor)(?=类别|类|方向|评价|[，；。、！？.!?\s]|$)'
+PERSISTENCE = 'latest_survey_persistence'
 # Catch explicit category routing; these guards do not replace semantic review.
 POINT_ESTIMATE = re.compile(r'(?:下一(?:次|条|轮)?|下次|next\b)[^。；\n]{0,96}(?:为|是|属于|延续|维持|偏向|倾向|may\s+be|will\s+be)\s*'+CATEGORY_TOKEN,re.I)
-CATEGORY_CONTINUATION = re.compile(r'(?:(?:仍(?:然)?(?:会|可能)?给出|继续(?:给出|作出)|(?:维持|延续|保持)(?:为|在)?)[^，；。、]{0,8}|继续|仍然?)'+CATEGORY_TOKEN,re.I)
+CATEGORY_CONTINUATION = re.compile(r'(?:(?:仍(?:然)?(?:会|可能)?给出|继续(?:给出|作出)|(?:维持|延续|保持)(?:为|在)?)[^，；。、]{0,8}?|继续|仍然?)('+CATEGORY_TOKEN+r')',re.I)
+
+
+def history_mode(card):
+    """One vote per unambiguous visible timestamp, latest among tied modes."""
+    known = [row for row in card['trajectory'] if row['direction'] in DIRECTIONS]
+    counts = {k: sum(row['direction'] == k for row in known) for k in DIRECTIONS}
+    direction = next((row['direction'] for row in reversed(known)
+                      if counts[row['direction']] == max(counts.values())), 'unknown')
+    return {'direction': direction, 'counts': counts, 'excluded_conflicts': card['conflicting_timestamp_count'],
+            'source_refs': [ref for row in known for ref in row['source_refs']],
+            'method': 'visible_survey_mode_latest_tiebreak_v1', 'calibrated': False, 'is_ai_prediction': False}
+
+
+def prediction_text(item, book):
+    """Expand only the exact optional selector. Precheck independently validates eligibility."""
+    label = DIRECTIONS.get(item.get('direction'), 'INVALID')
+    reason = item.get('reason', '')
+    if reason == PERSISTENCE:
+        selected = [book.get(ref, {}) for ref in item.get('source_refs', []) if isinstance(ref, str)]
+        scores = {v['value'] for v in selected if v.get('field') == 'score'}
+        if len(scores) == 1:
+            reason = '所选记录中最近一次同业调查为'+str(next(iter(scores)))+'分。暂按该类别延续估计。'
+    return '对下一次同业评价的估计可能为'+label+'。依据：'+str(reason)
 
 
 def schema():
@@ -53,7 +78,17 @@ def _item(evidence, item, kind, path, industry=None):
     refs = item['source_refs']; book = sr.lookup(evidence)
     require(isinstance(refs,list) and 1<=len(refs)<=6 and all(isinstance(r,str) and r.startswith('F') and r in book for r in refs) and len(refs)==len(set(refs)), 'Unknown or duplicate selected field')
     if kind=='conditional_forecast' and CATEGORY_CONTINUATION.search(text):
-        require(any(book[r]['field']=='score' for r in refs), 'A continued NPS category requires its own selected historical score')
+        rows = {r['id']:r for r in evidence}
+        target = baseline.target_industry(evidence,industry)
+        scores = [book[r] for r in refs if book[r]['field']=='score']
+        require(scores, 'A continued NPS category requires its own selected historical score')
+        require(target is not None, 'Continued category needs an unambiguous target industry')
+        supported = {baseline.segment(s['value']) for s in scores
+                     if rows[s['evidence_id']]['industry'] == target}
+        for match in CATEGORY_CONTINUATION.finditer(text):
+            token = match.group(1).lower()
+            require(any(token in (k, DIRECTIONS[k]) for k in supported),
+                    'Selected score does not support the continued same-industry category')
     if kind=='attitude_estimate':
         require(isinstance(item['direction'],str) and item['direction'] in DIRECTIONS, 'Estimate must select one category or be null')
         target = baseline.target_industry(evidence,industry)
@@ -61,7 +96,13 @@ def _item(evidence, item, kind, path, industry=None):
         rows = {r['id']:r for r in evidence}
         require(all(rows[book[r]['evidence_id']]['industry']==target for r in refs), 'Estimate uses another industry')
         require(any(book[r]['field'] in ('text','score') for r in refs), 'Estimate needs text or score, not labels alone')
-        text = '对下一次同业评价的估计可能为'+DIRECTIONS[item['direction']]+'。依据：'+text
+        if PERSISTENCE in text:
+            base = baseline.card(evidence, target)
+            require(text == PERSISTENCE and item['confidence'] == 'low'
+                    and base['status'] == 'available' and base['direction'] == item['direction']
+                    and set(refs) == set(base['source_refs']),
+                    'Persistence selector needs low confidence, matching direction and all and only latest unambiguous survey scores')
+        text = prediction_text(item, book)
     if kind=='conditional_forecast':
         require(re.search(r'如果|若|假如|if\b',text,re.I) and re.search(r'可能|也许|或许|may\b|might\b',text,re.I), 'Reaction must state an uncertain explicit scenario')
     # Full selected source values are extracted without the model retyping quotes.
@@ -118,13 +159,17 @@ def render(evidence,wire,level=None,industry=None):
                        'atom_index':i,'atom_kind':atom['kind'],'component_path':atom['path'],'anchors':atom['anchors']})
     base=baseline.card(evidence,industry)
     lines.append(baseline.describe(base))
+    mode=history_mode(base)
+    if mode['direction'] != 'unknown':
+        lines.append('同业历史众数估计（未校准）为'+DIRECTIONS[mode['direction']]+
+                     '。冲突时点剔除，并列取最近。来源字段 '+', '.join(mode['source_refs'])+'。')
     unknowns=[UNKNOWN[v] for v in wire['unknowns']]
     if wire['prediction'] is None:
         lines.append('AI态度估计：unknown；不以历史基线自动填补。')
     lines.extend('未知：'+v for v in unknowns)
     direction=wire['prediction']['direction'] if wire['prediction'] is not None else 'unknown'
     return {'answer':'\n'.join(lines),'direction':direction,'claims':claims,'quotes':quotes,'unknowns':unknowns,
-            'protocol_version':5,'wire_answer':wire,'renderer':NAME,'baseline':base,
+            'protocol_version':5,'wire_answer':wire,'renderer':NAME,'baseline':base,'history_mode':mode,
             'prediction_deviates_from_baseline':direction!='unknown' and base['direction']!='unknown' and direction!=base['direction']}
 
 
@@ -178,4 +223,6 @@ reactions若说“继续/仍给出/维持推荐类别”，本条须另选既往
 unknowns只选所给资料缺口代码。历史缺资料不等于从未发生；不编投诉、赔付、金额、人格或隐秘动机。心理学只作为有原话依据、可反驳的解释，不能补证。
 prediction非null时不得填no_supported_estimate。概括多期评分必须选齐涉及的score；只选最近一期就只说该期。标签不称原话；单条原话不称全部历史。日期可与实质字段一起选，但日期本身不是体验依据。出现比较、次数、主要或否定优先级等词只触发语义核查，不表示脚本证明其成立；精确标签统计仍用facts的T编号。
 每条只涉及其source_refs完整字段支持的对象和属性，信号不等于速度、退款不等于赔付。合理假设不需要已观测未来，但不得虚构历史前提。来源审核逐组件处理，错误反应不应连带删除有独立依据的prediction，prediction自身不过关则必须null。
+仅在明确要求类别且档位允许时，可自主选择基于最近一期作低置信延续。若依据仅是所选历史中最近同业调查分数，reason精确填latest_survey_persistence，confidence填low，direction须与该期一致，source_refs只选齐该期调查score的F编号。脚本会将该选择展开为带出处的历史评分与未校准估计，仍须语义复核。无分数、同一时点分数冲突或证据不足不得选。不能把延续当成已证实可靠的预测。
+有反向证据或时序变化时，先核实相反信号再判断。用自写reason时只写能由本条引用验证的简短依据，不夹带“材料未提及”等缺失声明，资料缺口单列unknowns。反应说“继续给出某类别”还要求本条同业分数实际落在该类别。不能用条件想象补历史。
 '''

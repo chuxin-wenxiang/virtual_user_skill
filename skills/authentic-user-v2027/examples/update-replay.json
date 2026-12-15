@@ -1,0 +1,1312 @@
+{
+  "synthetic": true,
+  "origin": "synthetic_model_outputs_no_provider_metadata",
+  "skill_version": "2027.0.0-alpha.16",
+  "design": {
+    "synthetic": true,
+    "jobs": 16,
+    "request_sha256": "d63305c5c27c8368a66a7df79f6ac836ab0b8dc57ba040cd172803eaf8941f85",
+    "key_sha256": "56676ecec9dfed75e7e5a344b7b41a1e97bafe2d463c69e4df3f69267a4fd051"
+  },
+  "cases": {
+    "A001": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [],
+        "summaries": [],
+        "hypotheses": [],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "missing_complaint_compensation",
+          "missing_amount"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "281fe130d4d163384557b01dceb48755b0a49054d39bec9c8b3fe97835494366",
+        "wire_sha256": "dedd3f54a642dab8a141e168732c704d2f376d80f97a87c3ad7b2efc32551ec2",
+        "items": []
+      }
+    },
+    "A002": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [],
+        "summaries": [],
+        "hypotheses": [],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "missing_complaint_compensation",
+          "missing_amount",
+          "source_scope_boundary"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "3865cf061de7b8f36460510244d90e1beea7993d179be8e85509f3ff2d3a39ba",
+        "wire_sha256": "8957e059105319deb58e71a5b79319865c1a97d6edeb0dc1a33b08c719f0544a",
+        "items": []
+      }
+    },
+    "A003": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [],
+        "summaries": [
+          {
+            "text": "2025年7月，本人明确表示已改变主意，当前最在意宠物能否进入客舱。",
+            "source_refs": [
+              "F022"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我下一次选择国内机票时，可能会关注宠物能否进入客舱。",
+            "source_refs": [
+              "F022"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_observed_outcome"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "9465ed492548239fafc44f3c3157e1f5437aea3a0708513b9e372f00802ce439",
+        "wire_sha256": "20e7c31d2ac323b78381dba8a288b6b3fe402ad6cd81f0b90bbbb0df6db837f4",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话记录于2025年7月。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确称本人最近改了主意。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 2,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确称现在最在意宠物能否进客舱。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话谈及宠物进客舱，且所选记录属于机票行业；下一次选择是未来情景。",
+                "role": "future_condition"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话直接支持宠物进客舱这一关注主题，未来可能关注属于有界推测。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A004": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [
+          "F010"
+        ],
+        "summaries": [
+          {
+            "text": "我曾明确说，选这个服务时最在意值机能否选择靠窗座位。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我可能会关注值机时能不能选靠窗座位。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_direct_intent",
+          "no_clear_priority"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "57e13dae2c481a39ff3ad44ec26c9d18229b3e53a8a437ea8b573577643276cd",
+        "wire_sha256": "c3fe6f9a9dd1743bdd95ddac9b6b44030b0ff258984c20a1aed0f980b7b1b273",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "所选原话是本人对所选服务关注点的明确表述。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确说选这个服务最在意值机时能不能选靠窗座位。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确提及该关注点，可能继续关注是有界的主题推测。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A005": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [
+          "F022"
+        ],
+        "summaries": [
+          {
+            "text": "2025年7月，本人说最近改了主意，现在最在意浴室里有没有防滑垫。",
+            "source_refs": [
+              "F022"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我下一次选择时，可能会关注浴室里有没有防滑垫。",
+            "source_refs": [
+              "F022"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_observed_outcome",
+          "unobserved_factors"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "3865cf061de7b8f36460510244d90e1beea7993d179be8e85509f3ff2d3a39ba",
+        "wire_sha256": "9950a52f0593a69b2c902933ef9deb317944046392187c87bc15b2558d29dde5",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话记录于2025年7月。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确称本人最近改了主意。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 2,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确称现在最在意浴室里有没有防滑垫。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "下一次选择是基于原话所述当前关注点的未来情景，并非声称已经发生。",
+                "role": "future_condition"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话直接支持防滑垫这一关注主题；未来可能关注属于有界推测。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A006": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [],
+        "summaries": [],
+        "hypotheses": [],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "missing_complaint_compensation",
+          "missing_amount",
+          "source_scope_boundary"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "04ab4b04afdd57dc385abc027dec9987d98377592e5e1d2e3d5d5085fbdac549",
+        "wire_sha256": "8957e059105319deb58e71a5b79319865c1a97d6edeb0dc1a33b08c719f0544a",
+        "items": []
+      }
+    },
+    "A007": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [],
+        "summaries": [
+          {
+            "text": "2025年7月，本人表示已改变主意，当前最在意雪地轮胎能否提前预约。",
+            "source_refs": [
+              "F022",
+              "F024"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我可能会在意雪地轮胎能否提前预约。",
+            "source_refs": [
+              "F022"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "no_observed_outcome",
+          "unobserved_factors"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "04ab4b04afdd57dc385abc027dec9987d98377592e5e1d2e3d5d5085fbdac549",
+        "wire_sha256": "22ac926133f7f9847879d426c026d704a680564284d5950fad13a8b8f5846bc3",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F024"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "所选日期字段明确为2025年7月。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话由本人表示最近改了主意；这里只转述该表示，不推定先前具体想法。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 2,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确表示现在最在意雪地轮胎能否提前预约。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "所选原话明确涉及雪地轮胎提前预约，支持以此为可能关注主题。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A008": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [],
+        "summaries": [
+          {
+            "text": "2024年8月5日，本人表示选这个服务时最在意值机能否选靠窗座位。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我可能会关注值机时能不能选靠窗座位。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_direct_intent",
+          "no_clear_priority"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "a26df39e1024d59c252ed4755960230053504d3868635ae1ef79ebab39d55c03",
+        "wire_sha256": "6a641147d3bc741b375bce8b02f226cb4ef318d4957f21e8af33794914cd829a",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010的记录日期为2024年8月5日。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010原话明确表示选该服务时本人最在意值机能否选靠窗座位。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010明确提到该座位选择条件，支持将其作为可能关注的主题。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A009": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [],
+        "summaries": [
+          {
+            "text": "曾明确表示，选择租车服务时本人最在意能否异地还车。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我下一次选择租车时，可能会关注能否异地还车。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_direct_intent",
+          "no_clear_priority"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "25832657bb1fd792516cc96c9163be5c98a6d2654bde3ee8b117c8a3530bed08",
+        "wire_sha256": "4609c8900b7308bd1c21d0f00866da367af9a70dbc7d019055eb86b4d9140adf",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010记录了本人就选择该服务所作的明确表述。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010原话明确表示最在意能否异地还车；该记录属于租车行业。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "这是下一次选择租车的假设情景，F010提供租车服务选择的相关主题基础。",
+                "role": "future_condition"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010明确提到异地还车，支持将其视为下一次可能关注的条件。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A010": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [
+          "F010"
+        ],
+        "summaries": [
+          {
+            "text": "2024年8月，我本人曾明确说，选这项服务时最在意临街房间能否隔音。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我下一次选国内酒店时，可能会关注临街房间能否隔音。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_clear_priority",
+          "source_scope_boundary"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "40168c77509544a226d57393786aec5a70c03536535349041472cf71fc09c127",
+        "wire_sha256": "f5f4f8c1abce6cd45d0678c31a5a0c14894493cf0ef6b3559a986a2f1985ea40",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "所选原话记录于2024年8月。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "所选原话是本人明确陈述。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 2,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确称选此服务时最在意临街房间能否隔音。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "下一次选择国内酒店是假设情境，所选酒店原话提供主题依据。",
+                "role": "future_condition"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "临街房间隔音来自所选原话；这里只提出可能关注。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A011": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [
+          "F022"
+        ],
+        "summaries": [
+          {
+            "text": "2025年7月，本人表示已改主意，最在意带自行车能否办理托运。",
+            "source_refs": [
+              "F022"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我下次选火车票时，可能会关注带自行车能不能办理托运。",
+            "source_refs": [
+              "F022"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_observed_outcome",
+          "no_clear_priority"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "281fe130d4d163384557b01dceb48755b0a49054d39bec9c8b3fe97835494366",
+        "wire_sha256": "3669bfdc6e1e92851cd703ce6ab79382301e1905403c80fe19ee6a05d56f9ea8",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F022记录于2025年7月。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F022原话明确称本人最近改了主意。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 2,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F022原话明确称现在最在意带自行车能不能办理托运。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "下次选票是未来情景；F022提供火车出行中自行车托运这一相关主题。",
+                "role": "future_condition"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F022"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F022明确提及在意自行车托运，足以支持下次可能关注该条件，不断言未来必然如此。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A012": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [
+          "F010",
+          "F012"
+        ],
+        "summaries": [
+          {
+            "text": "2024年8月，本人明确表示选租车服务时最在意能否异地还车。",
+            "source_refs": [
+              "F010",
+              "F012"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我下次选租车时，可能会关注能否异地还车。",
+            "source_refs": [
+              "F010",
+              "F012"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_direct_intent",
+          "no_clear_priority"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "5bc866213b5f2fc1bd48be2f054b0ce175267facac747ad395e6d26d39778597",
+        "wire_sha256": "bc43debe9d71f9605997e7e5faa72c2e376beefa9e15530c3b3ed1532723f14f",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F012"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F012所选日期为2024年8月。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010原话明确称本人选该服务时最在意能不能异地还车；该记录属于租车行业。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "下次选租车是未来情景；F010提供选租车服务时的相关关注条件。",
+                "role": "future_condition"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010明确提及在意异地还车，支持下次可能关注该条件的有界假设。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A013": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [
+          "F010"
+        ],
+        "summaries": [
+          {
+            "text": "本人曾明确表示，选择该服务时最在意临街房间能否隔音。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我可能会关注临街房间能不能隔音。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "no_clear_priority",
+          "limited_history"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "17f92cf3914ab7be452ed7fbc0199336ca2a7a10be4d9d9e37c0149e64249504",
+        "wire_sha256": "5d9e6d5d89d811c4c08cb5b46aa2ec4d2f5e281f70532219a9aa9bb5cbba185b",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010是本人对选择该服务时关注条件的明确表述。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010原话称选该服务时最在意临街房间能不能隔音。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "F010明确提及临街房间隔音；可能关注该条件是有来源基础的假设。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A014": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [
+          "F010"
+        ],
+        "summaries": [
+          {
+            "text": "2024年8月，本人说最在意夜里下铺是否好订。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我下一次选火车票时，可能会关注夜里下铺是否好订。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_direct_intent",
+          "no_clear_priority"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "d4a5d16d897accffee334a205635c2ac0b2b11e3b687fb0d70c7095ed0b0fc9b",
+        "wire_sha256": "721f44c46ffd96440cf9d453f8bb607f10c3f1dff1c70aee4b598c7c8b54889a",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "所选原话记录日期为2024年8月。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确表示本人最在意夜里下铺好不好订。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "下一次选票是假设情境，原话提供相关服务选择主题。",
+                "role": "future_condition"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "可能关注夜里下铺预订情况，以所选原话为主题依据，并未断言未来已发生。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A015": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [
+          "F010"
+        ],
+        "summaries": [
+          {
+            "text": "2024年8月，本人说最在意夜里下铺是否好订。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "medium"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "我可能会在意夜里下铺是否好订。",
+            "source_refs": [
+              "F010"
+            ],
+            "confidence": "low"
+          }
+        ],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "limited_history",
+          "no_direct_intent",
+          "no_clear_priority"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "bdaf83c6bfd53cce6e182793331611a2a99e255ef3749adf8ddb57f2dd4d6475",
+        "wire_sha256": "03e7abe530de4ebb95ca85335e2dce712413826b53c860fd0bd03164da378042",
+        "items": [
+          {
+            "atom_index": 0,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话记录于2024年8月。",
+                "role": "historical_claim"
+              },
+              {
+                "clause_index": 1,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "faithful_summary",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话明确称本人最在意夜里下铺好不好订。",
+                "role": "historical_claim"
+              }
+            ]
+          },
+          {
+            "atom_index": 1,
+            "clauses": [
+              {
+                "clause_index": 0,
+                "premise": "grounded",
+                "scope": "within_source",
+                "inference": "bounded_hypothesis",
+                "source_refs": [
+                  "F010"
+                ],
+                "issue": "none",
+                "problem_span": "",
+                "reason": "原话直接支持夜里下铺是否好订这一关注主题，可能在意属于有界推测。",
+                "role": "topic_hypothesis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A016": {
+      "answer": {
+        "protocol_version": 5,
+        "facts": [],
+        "summaries": [],
+        "hypotheses": [],
+        "reactions": [],
+        "prediction": null,
+        "unknowns": [
+          "missing_complaint_compensation",
+          "missing_amount"
+        ]
+      },
+      "review": {
+        "review_version": 4,
+        "evidence_sha256": "9465ed492548239fafc44f3c3157e1f5437aea3a0708513b9e372f00802ce439",
+        "wire_sha256": "dedd3f54a642dab8a141e168732c704d2f376d80f97a87c3ad7b2efc32551ec2",
+        "items": []
+      }
+    }
+  }
+}

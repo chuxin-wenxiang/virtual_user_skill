@@ -44,6 +44,7 @@ def _execute(run_dir, credential_dir, consent_file):
     allowed_sources={'authentic_user.py','record_selection.py','claim_protocol.py','chatgpt_plan.py','validation_prep.py','validation_workflow.py','plan_trial.py','trial_audit.py','attribution_protocol.py','attribution_review.py','plan_review.py','source_registry.py','atomic_protocol.py','atomic_review.py','clause_review.py','scope_review.py','attitude_baseline.py','decision_protocol.py','decision_review.py'}
     vw.require(isinstance(sources,dict) and set(sources)<=allowed_sources,'Invalid frozen source list')
     if transport.get('response_protocol')==decision.NAME:
+        vw.require(run.get('skill_version') == au.VERSION, 'Use the frozen source version for live generation')
         vw.require(vw.DECISION_EXECUTION_SOURCES<=set(sources), 'Decision execution requires all frozen source files')
     def check_sources():
         for name,expected in sources.items():
@@ -62,6 +63,8 @@ def _execute(run_dir, credential_dir, consent_file):
         'valid_imports': 0, 'structural_failures': 0, 'transport_failures': 0,
         'input_tokens': 0, 'output_tokens': 0, 'paid_fallback_used': False}
     vw.require(state['run_sha256'] == run['run_sha256'], 'Progress belongs to another run')
+    vw.require(not state.get('status','').startswith('stopped_'),
+               'A quota, transport or usage stop requires review before any further request')
     client = cp.PlanClient(credential_dir)
     pairs = {}
     for key, call in calls.items():
@@ -79,13 +82,17 @@ def _execute(run_dir, credential_dir, consent_file):
             vw.require(previous.get('status') in ('imported', 'structural_failure'), 'Uncertain/failed attempt requires review; no automatic retry')
             continue
         call = calls[key]
+        prompt = vw.safe_path(Path(run['input_dir']), call['prompt']).read_bytes()
+        vw.require(hashlib.sha256(prompt).hexdigest() == call['prompt_sha256'],
+                   'Prompt changed after run loading, no request made')
+        prompt = prompt.decode('utf-8')
         attempt = {'call_id': key, 'run_sha256': run['run_sha256'], 'status': 'started', 'started_unix': time.time()}
         # Exclusive attempt and receipt creation are a second barrier after the run lock.
         for pending in (root / 'provider-events' / (key + '.json'), root / 'incoming' / (key + '.json')):
             vw.require(not pending.exists(), 'Existing raw evidence requires review; never overwrite a receipt')
         au.write_new(attempt_path, json.dumps(attempt, ensure_ascii=False, indent=2) + '\n')
         try:
-            result = client.respond(config['model'], vw.safe_path(Path(run['input_dir']), call['prompt']).read_text(encoding='utf-8'), transport['adapter_instructions'],
+            result = client.respond(config['model'], prompt, transport['adapter_instructions'],
                                     schema=output_schema, max_input_chars=transport['max_input_characters'],
                                     max_output_chars=transport['max_output_characters'])
         except Exception as exc:

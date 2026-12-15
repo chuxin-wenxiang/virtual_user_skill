@@ -9,6 +9,9 @@ import tempfile
 import time
 from types import SimpleNamespace
 import unittest
+import urllib.parse
+import uuid
+from contextlib import redirect_stdout
 from unittest.mock import patch
 import urllib.error
 
@@ -83,6 +86,77 @@ class PlanRouteTests(unittest.TestCase):
         client = cp.PlanClient(self.root)
         with self.assertRaises(cp.PlanStop):
             client.access_token()
+
+    def sign_in(self, *, subject='synthetic-user', issued_client=None, grant=True, expiry=3600):
+        host = 'urn:uuid:' + str(uuid.uuid4())
+        cp.atomic_private(self.root/'host.json', {'ext_agent_host_id':host})
+        self.profile.update(ext_agent_host_id=host, id_token='synthetic-id', saved_at_unix=0)
+        cp.atomic_private(self.root/'credentials.json', self.profile)
+        browser = {}
+        def launch(url, new):
+            parsed = urllib.parse.urlsplit(url)
+            self.assertEqual((parsed.scheme, parsed.netloc, parsed.path),
+                             ('https', 'auth.openai.com', '/api/accounts/authorize'))
+            browser.update(urllib.parse.parse_qs(parsed.query))
+            return True
+        def exchange(request, timeout):
+            if isinstance(request, str):
+                return io.StringIO(json.dumps({'issuer':cp.ISSUER, 'jwks_uri':cp.ISSUER+'/jwks'}))
+            fields = urllib.parse.parse_qs(request.data.decode())
+            self.assertEqual(fields['client_id'], [self.profile['client_id']])
+            self.assertEqual(fields['redirect_uri'], browser['redirect_uri'])
+            return io.StringIO(json.dumps({'token_type':'Bearer', 'access_token':'synthetic-replacement',
+                'refresh_token':'synthetic-next', 'id_token':'synthetic-new-id',
+                'scope':' '.join(cp.SCOPES) if grant else 'openid', 'expires_in':expiry}))
+        def listener(address, handler):
+            def callback():
+                params={'code':'synthetic-code','state':browser['state'][0]}
+                if issued_client is not None:
+                    params['client_id']=issued_client
+                handler.do_GET(SimpleNamespace(path='/auth/callback?'+urllib.parse.urlencode(params),
+                                               reply=lambda *a:None))
+            return SimpleNamespace(server_port=12345, handle_request=callback, server_close=lambda:None)
+        log=io.StringIO()
+        with patch.object(cp,'HTTPServer',listener), patch.object(cp.webbrowser,'open',launch), \
+             patch.object(cp.urllib.request,'build_opener',return_value=SimpleNamespace(open=exchange)), \
+             patch.object(cp,'verify_identity',return_value={'sub':subject}), redirect_stdout(log):
+            result=cp.authorize(self.root,timeout=1,reauthorize=True)
+        self.assertEqual(browser['client_id'],[self.profile['client_id']])
+        self.assertEqual(browser['ext_agent_host_id'],[host])
+        self.assertNotIn('agent_name_hint',browser)
+        self.assertNotIn('synthetic-id', log.getvalue())
+        self.assertNotIn('synthetic-code', log.getvalue())
+        return result, cp.PlanClient(self.root).profile
+
+    def test_returning_signin_accepts_callback_without_new_client_id(self):
+        result, saved=self.sign_in()
+        self.assertEqual(result['status'],'authorized')
+        self.assertEqual(saved['access_token'],'synthetic-replacement')
+        self.assertEqual(saved['subject'],self.profile['subject'])
+        self.assertEqual(saved['client_id'],self.profile['client_id'])
+
+    def test_reauthorization_never_replaces_wrong_or_incomplete_session(self):
+        for params in ({'subject':'other-account'}, {'issued_client':'other-client'},
+                       {'grant':False}, {'expiry':0}):
+            with self.subTest(params=params):
+                result,saved=self.sign_in(**params)
+                self.assertNotEqual(result['status'],'authorized')
+                self.assertEqual(saved,self.profile)
+
+    def test_local_presence_not_service_verification(self):
+        self.profile['saved_at_unix']=0
+        cp.atomic_private(self.root/'credentials.json',self.profile)
+        with patch.object(cp.webbrowser,'open') as browser:
+            result=cp.authorize(self.root)
+        browser.assert_not_called()
+        self.assertFalse(result['current_access_unexpired'])
+        self.assertFalse(result['service_access_verified'])
+
+    def test_reauthorization_preserves_original_host_registration(self):
+        with patch.object(cp.webbrowser,'open') as browser, self.assertRaises(cp.PlanStop):
+            cp.authorize(self.root,reauthorize=True)
+        browser.assert_not_called()
+        self.assertFalse((self.root/'host.json').exists())
 
     def test_stream_quota_failure_stops_without_retry(self):
         client = cp.PlanClient(self.root)

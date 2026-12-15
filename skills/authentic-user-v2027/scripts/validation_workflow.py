@@ -81,6 +81,40 @@ def call_id(call):
     return f'{call["case"]}-{call["condition"]}-{call["question_id"]}-r{call["run"]}'
 
 
+def check_decision_prompt(header, text, payload, protocol):
+    """Allow only current rendered v5 data, even if local input hashes were recomputed."""
+    require(header == decision.INSTRUCTIONS + sr.MAP_INSTRUCTIONS + "\nINPUT_JSON:\n",
+            'Unexpected decision instructions')
+    require(text == header + json.dumps(payload, ensure_ascii=False, indent=2) + '\n',
+            'Unexpected prompt encoding or duplicate keys')
+    context = payload['user_context']
+    require(set(context) == {'evidence','record_selection_policy','capability','source_catalogue',
+                             'source_map','target_industry','baseline'}, 'Unexpected decision context fields')
+    expected = {**vp.PROTOCOL['questions'], 'Q2': vp.DECISION_QUESTION}
+    industry = context['target_industry']
+    qid = payload['question_id']
+    require(protocol['questions'] == expected and qid in expected and
+            payload['question'] == expected[qid].format(industry=au.INDUSTRIES[industry]),
+            'Decision question differs from the frozen template')
+    evidence = context['evidence']
+    require(1 <= len(evidence) <= protocol['evidence_max_records'] <= 100,
+            'Decision evidence count exceeds budget')
+    rebuilt = []
+    for index, row in enumerate(evidence, 1):
+        kind = row['kind']
+        location = 'L1_facts' if row.get('source_field') == 'L1_facts.nps_history' else 'L2_attitude'
+        field = 'verbatims' if kind == 'verbatim' else 'nps_history'
+        records = au.records_from({location: {field:[row]}})
+        require(len(records) == 1, 'Invalid decision evidence record')
+        rebuilt.append(dict(records[0], id=f'E{index:03d}'))
+    require(au.canonical(evidence) == au.canonical(rebuilt)
+            and len({r['source_record_sha256'] for r in rebuilt}) == len(rebuilt)
+            and rebuilt == sorted(rebuilt, key=lambda r:(au.date_value(r['date']), r['kind'], r['source_record_sha256'])),
+            'Decision record has unexpected fields, order or source data')
+    require(sum(len(au.canonical({k:v for k,v in r.items() if k!='id'})) for r in rebuilt)
+            <= protocol['evidence_max_chars'] <= 200000, 'Decision evidence exceeds character budget')
+
+
 def audit_inputs(input_dir):
     root = Path(input_dir).expanduser().resolve()
     manifest = au.read_object(root / "manifest.json")
@@ -124,6 +158,8 @@ def audit_inputs(input_dir):
             u=payload["user_context"];target=u.get("target_industry")
             require(isinstance(target,str) and target in au.INDUSTRIES and all(r.get("industry")==target for r in u["evidence"]), "Decision target industry differs from visible records")
             require(u.get("baseline")==baseline_model.card(u["evidence"],target), "Baseline card differs from selected history")
+            if manifest.get('skill_version') == au.VERSION:
+                check_decision_prompt(header, text, payload, protocol)
         prompts[path] = {"sha256": record["sha256"], "payload": payload}
     require(manifest.get("unique_prompts") == len(prompts), "Prompt count mismatch")
     calls, keys, cases = [], set(), set()
@@ -238,9 +274,10 @@ def freeze(input_dir, config_file, review_file, output_dir):
         require(config['transport'].get('execution_sources_sha256', {}).get('record_selection.py') == hashlib.sha256(source_file.read_bytes()).hexdigest(), 'New selection policy requires its frozen execution source')
     require(protocol.get("response_protocol", "legacy-v1") == config.get("transport", {}).get("response_protocol", "legacy-v1"), "Frozen response protocol differs from input instructions")
     if protocol.get("response_protocol")==decision.NAME and config["provider"]=="openai-chatgpt-plan":
+        require(manifest.get('skill_version') == au.VERSION, 'Rebuild inputs with the executing decision version')
         required=DECISION_EXECUTION_SOURCES
         frozen=config["transport"].get("execution_sources_sha256",{})
-        require(required<=set(frozen) and all(frozen[n]==hashlib.sha256((Path(__file__).parent/n).read_bytes()).hexdigest() for n in required), "Decision run requires all 19 current execution sources frozen")
+        require(required==set(frozen) and all(frozen[n]==hashlib.sha256((Path(__file__).parent/n).read_bytes()).hexdigest() for n in required), "Decision run requires all 19 current execution sources frozen")
         require(config["transport"].get("source_review_protocol")=="decision-scope-v1", "Decision review must be explicitly frozen")
     if config["seed_policy"] == "same_repeat_schedule":
         require(len(config["repeat_seeds"]) == max(c["run"] for c in calls), "Seed schedule must cover each repeat exactly")
@@ -275,6 +312,9 @@ def load_run(run_dir):
     model_config(run["model_config"])
     require(digest(run["model_config"]) == run.get("model_config_sha256"), "Frozen model config mismatch")
     _, manifest, protocol, calls, prompts = audit_inputs(run["input_dir"])
+    if protocol.get("response_protocol") == decision.NAME:
+        require(run.get('skill_version') == manifest.get('skill_version'),
+                'Decision inputs must match the frozen run version')
     require(run.get('comparison_kind', vp.TAG_COMPARISON) == protocol.get('comparison_kind', vp.TAG_COMPARISON), 'Frozen comparison design changed')
     require(digest(manifest) == run.get("inputs_manifest_sha256") and calls == run.get("calls"), "Frozen inputs changed")
     return directory, run, {call_id(c): c for c in calls}, prompts
@@ -410,12 +450,31 @@ def audit(input_dir, judge_dir=None):
               "scope": "Checksums, grid, shared instructions and matched tag sources; no semantic efficacy check"}
     if judge_dir:
         _, judges = load_judges(judge_dir, {"inputs_manifest_sha256": digest(manifest), "calls": calls, 'comparison_kind': protocol.get('comparison_kind', vp.TAG_COMPARISON)})
+        if protocol.get('response_protocol') == decision.NAME:
+            ids = [h.get('buyer_id') for h in judges.values()]
+            require(all(isinstance(i, str) and i for i in ids) and len(set(ids)) == len(ids),
+                    'Duplicate or missing judge identity')
+        if protocol.get('challenge_selection'):
+            groups = [h.get('group') for h in judges.values()]
+            require(groups.count('visible_challenge') == groups.count('fresh_holdout') == len(groups)/2,
+                    'Unexpected visible challenge quota')
         for case, hidden in judges.items():
             boundary = au.date_value(hidden["cutoff_exclusive"])
             require(au.date_value(hidden["holdout"]["date"]) == boundary, "Hidden record does not match its cutoff")
             memory_label = next(k for k, v in hidden["condition_map"].items() if v == "individual_memory")
+            if protocol.get('response_protocol') == decision.NAME:
+                target = hidden['holdout']
+                require(target.get('kind') == 'verbatim' and type(target.get('score')) is int and
+                        0 <= target['score'] <= 10 and vp.segment(target['score']) == hidden['hidden_segment'],
+                        'Invalid judge score or segment')
+                if protocol.get('challenge_selection') and hidden['group'] == 'visible_challenge':
+                    context = prompts[f'{case}/M/Q2.txt']['payload']['user_context']
+                    require(vp.challenge_rank(context) is not None, 'Challenge unsupported by visible Q2 history')
             for qid in ("Q1", "Q2", "Q3", "Q4"):
                 rows = prompts[f"{case}/{memory_label}/{qid}.txt"]["payload"]["user_context"]["evidence"]
+                if protocol.get('response_protocol') == decision.NAME:
+                    require(all(r['industry']==target['industry'] for r in rows),
+                            'Held-out industry differs from visible decision evidence')
                 require(all(au.date_value(row["date"]) < boundary for row in rows), "Visible evidence violates the exclusive cutoff")
         result["judge_checksums_verified"] = True
         result["time_boundary_violations"] = 0

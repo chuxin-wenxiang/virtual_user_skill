@@ -1,41 +1,44 @@
 {
   "synthetic": true,
   "note": "Hand-authored synthetic protocol example; not a model experiment.",
-  "bundle_sha256": "1a779593e97aaa9dbaa12016b25e606aa06aa7a5cee3b1dd71b9d750898a4d6b",
+  "bundle_sha256": "237df22d828f95b9c62d589571df816beb0ef987615eb7d26a0583212db50c05",
   "answer_mode": "simulation",
   "wire_answer": {
     "protocol_version": 5,
     "facts": [
-      "F014",
-      "T001"
+      "F016",
+      "F010"
     ],
     "summaries": [],
     "hypotheses": [
       {
-        "text": "退改条件能否提前说明，可能是相关关注点。",
+        "text": "我可能会留意能否提前看清退改条件。",
         "source_refs": [
+          "F004",
           "F016"
+        ],
+        "confidence": "low"
+      },
+      {
+        "text": "付款前能不能看清总价也可能影响我的体验。",
+        "source_refs": [
+          "F010"
         ],
         "confidence": "low"
       }
     ],
     "reactions": [
       {
-        "text": "如果此次退改条件提前说明，可能更愿意推荐。",
+        "text": "如果事先写清退改条件，我可能更放心。",
         "source_refs": [
           "F016"
         ],
         "confidence": "low"
       }
     ],
-    "prediction": {
-      "direction": "promoter",
-      "reason": "所选最近同业调查评分为9，延续只作为未校准估计。",
-      "source_refs": [
-        "F014"
-      ],
-      "confidence": "low"
-    },
-    "unknowns": []
+    "prediction": null,
+    "unknowns": [
+      "no_clear_priority"
+    ]
   }
 }

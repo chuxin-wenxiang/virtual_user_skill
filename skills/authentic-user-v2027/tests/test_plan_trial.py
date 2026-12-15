@@ -71,6 +71,26 @@ class TrialSafetyTests(unittest.TestCase):
         self.assertEqual(client.respond.call_count, 1)
         self.assertFalse(result['paid_fallback_used'])
 
+    def test_reported_guard_stop_cannot_be_bypassed_by_restarting(self):
+        run, consent = self.plan_fixture()
+        (self.directory.parent/'live-status.json').write_text(json.dumps({
+            'run_sha256': run['run_sha256'], 'status':'stopped_usage_guard'}))
+        with patch.object(vw, 'load_run', return_value=(self.directory, run, self.calls, self.prompts)), patch.object(cp, 'PlanClient') as client:
+            with self.assertRaisesRegex(au.InputError, 'requires review'):
+                pt.execute(self.directory, 'unused', consent)
+            client.assert_not_called()
+
+    def test_last_moment_prompt_swap_aborts_before_transmission(self):
+        run, consent = self.plan_fixture()
+        subset = dict(list(self.calls.items())[:1])
+        call = next(iter(subset.values()))
+        target = vw.safe_path(Path(run['input_dir']),call['prompt'])
+        target.write_text(target.read_text()+'extra')
+        with patch.object(vw, 'load_run', return_value=(self.directory, run, subset, self.prompts)), patch.object(cp, 'PlanClient') as client:
+            with self.assertRaisesRegex(au.InputError, 'Prompt changed'):
+                pt.execute(self.directory, 'unused', consent)
+            client.return_value.respond.assert_not_called()
+
     def test_existing_receipt_cannot_be_overwritten_before_call(self):
         run, consent = self.plan_fixture()
         subset = dict(list(self.calls.items())[:1])

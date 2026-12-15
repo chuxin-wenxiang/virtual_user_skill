@@ -8,6 +8,19 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FILES = {
+    "examples/update-replay.json", "examples/change-demo.md",
+    "scripts/replay_updates.py", "tests/test_replay_updates.py",
+    "scripts/freeze_plan.py", "tests/test_freeze_plan.py",
+    "scripts/update_challenge.py", "tests/test_update_challenge.py",
+    "scripts/interview.py", "tests/test_interview.py", "scripts/role_challenge.py",
+    "scripts/interview_brief.py", "tests/test_interview_brief.py",
+    "scripts/focus_prompt.py", "scripts/focus_challenge.py", "tests/test_focus.py",
+    "examples/review-decision-demo.txt", "examples/interview-demo.md",
+    "scripts/history_backtest.py", "tests/test_history_backtest.py",
+    "scripts/topic_backtest.py", "tests/test_topic_backtest.py",
+    "scripts/pair_backtest.py", "scripts/pair_controls.py", "tests/test_pair_backtest.py",
+    "scripts/source_blind.py", "scripts/source_blind.html", "scripts/source_challenge.py",
+    "tests/test_source_blind.py", "references/validation-alpha16.md", "references/results-alpha16.md",
     "tests/test_decision_review_contract.py", "references/iteration-20261215.md",
     "references/pilot-20261031-decision.md",
     "scripts/attitude_baseline.py", "scripts/decision_protocol.py", "scripts/decision_review.py",

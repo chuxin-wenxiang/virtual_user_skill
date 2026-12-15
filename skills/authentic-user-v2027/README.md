@@ -1,62 +1,66 @@
-# 全真用户 v2027 预览版
+# 全真用户 v2027 研究预览
 
-版本：`2027.0.0-alpha.15` · 验证状态：**研究预览；新8人试验完成，尚无预测优势**
+`2027.0.0-alpha.16` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
 
-把授权本地历史整理为有时间边界的证据包，由宿主模型生成附来源的AI模拟。普通使用不要求单独API Key，消耗宿主额度；真实档案不随代码发布。
+**先看一份[合成访谈](examples/interview-demo.md)**。用户谈到退改条件和付款总价，材料能支持两个关注点，但不足以判定谁排第一。脚本按引用提取历史原话，报告清楚区分当时说过的内容、AI 这次的推断、未知和建议追问。
 
-alpha.13冻结算法的新8人已完成64次生成、16批来源审核和80个唯一正式响应。原始严格导入41/64；64份派生结果齐全，含5个隔离待审组件。Q2原始10/16命中、审核后5/16，低于最近同业NPS延续及固定推荐的16/16；8人目标均为推荐类，不能证明识别变化的能力。来源初评最终仍3条部分支持，严格敏感性口径下为8条。详见[本轮完整结果与评分限制](references/pilot-20261031-decision.md)。
+| 研究问题 | 本次证据 | 目前能用到哪里 |
+|---|---|---|
+| 个人原话能否帮助区分同业反馈 | 219 对历史样本，标签 61.0%，标签加原话 75.8% | 体现文字差异，文风和模板也会贡献分数 |
+| 模拟的解释是否更贴近这个人 | 历史双臂中可比较 39 人，解释相对排名仅差 +0.71 个百分点，区间跨零 | 仍需验证模型有没有保留关键差异 |
+| 能否准确预测下一次评分分段 | 本地统计对照 737 人，加入原话和轨迹命中 666 人，历史众数 670 人 | 预测只按需展示，保留未知和独立基线 |
+| 能否区分本人和同行者并随记录更新 | 4 个新虚构案例，16 个受控问题在来源复核后都通过 | 这是合成工程检查，真实样本效果待验证 |
 
-alpha.14据实测问题补齐错栏估计、历史类别延续、冲突未知代码及日期引用检查；次数/比较词按上下文核源，不机械认证或删除。来源审核增加不含未选值的完整目录类型/日期索引，明确NPS分段，区分未来估计的不确定性与历史资料缺失。213项离线检查通过；修复后只做已见数据回归，未再调用模型，不能称新的独立验证通过。
+详见[完整结果、反例与限制](references/results-alpha16.md)和[验证方法](references/validation-alpha16.md)。[上次完成的 8 人试验](references/pilot-20261031-decision.md)使用 alpha.13 冻结算法。alpha.16 的新 8 人只完成本地准备，没有新的真人模型试验结论。
 
-alpha.15修正两处审核契约问题：预测被明确判为过度推断时记语义撤回；嵌在假设和反应中的历史断言，通过时仍须忠实概括。新增逐组件状态与汇总，分开保留、语义撤回、边界政策撤下和待审；政策与语义拒绝交集另外计数。doctor按Python 3.10+拒绝不支持环境。230项离线检查通过，本轮零外部模型请求；合成使用验证与限制见[迭代记录](references/iteration-20261215.md)，这些修复不构成新的真人效果验证。
+## 使用前
 
-AI态度估计、条件反应与脚本历史基线继续分开，估计保留自己的来源；失败仍未知，基线不替AI补分。原始候选、正式结果和alpha.13版本保持原样，旧alpha.9缺失不回填。独立人工校准和预测有效性仍未完成。
+需要 Python 3.10+。常规访谈无第三方 Python 依赖，无需另购 API Key，模型生成和复核均消耗所选宿主用量。软件不附真实用户数据。使用前应确认数据授权和宿主处理范围。
 
 ## 安装
 
-需要 Python 3.10+。将本目录完整复制到宿主的技能目录，目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。例如在下载并解压后、位于本目录的终端执行：
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.16) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-mkdir -p "$HOME/.codex/skills"
-cp -R . "$HOME/.codex/skills/authentic-user-v2027"
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.16.zip.sha256 &&
+  mkdir -p "$HOME/.codex/skills" &&
+  test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
+  unzip -n authentic-user-v2027-2027.0.0-alpha.16.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
 
-## 两分钟离线演示
+## 一条命令查看合成演示
 
-以下命令均在本目录执行，仅读取仓库自带的**合成数据**。示例回答为手工编写的协议示例，不是模型实验结果。
-
-```bash
-python3 scripts/authentic_user.py --version
-python3 scripts/authentic_user.py doctor --profiles-dir examples/profiles
-python3 scripts/authentic_user.py inspect --profiles-dir examples/profiles --buyer-id demo-rich --cutoff 2026-01-01
-python3 scripts/authentic_user.py prepare --profiles-dir examples/profiles --buyer-id demo-rich --question '酒店退改和价格透明，你更在意什么？' --cutoff 2026-01-01 --industry domestic_hotel --output outputs/demo-memory.json
-python3 scripts/authentic_user.py prompt --bundle outputs/demo-memory.json --output outputs/demo-prompt.txt
-python3 scripts/authentic_user.py check-answer --bundle outputs/demo-memory.json --answer examples/answer-decision-demo.json
-python3 scripts/authentic_user.py render-answer --bundle outputs/demo-memory.json --answer examples/answer-decision-demo.json --output outputs/demo-answer.rendered.json
-```
-
-将 `outputs/demo-prompt.txt` 交给当前宿主 AI，按其中协议生成回答，再用 `render-answer` 读取来源字段统一生成引用，并用 `check-answer` 检查绑定结果。脚本的 `prompt` 命令只生成文本，不会替你调用模型。
-
-输出文件默认以本地用户读写权限创建；同名文件已存在会报错，请换文件名。运行示例第二次时可以换一个输出目录。`outputs/` 被 Git 忽略，不应提交真实证据。
-
-## 一条命令开始访谈
+在本目录执行以下命令。演示使用随包的合成档案和手写回答、复核记录，联网请求为零。演示会从头重建并核对报告，输出目录须为新目录。
 
 ```bash
-python3 scripts/authentic_user.py interview --profiles-dir examples/profiles --buyer-id demo-rich --question '酒店退改和价格透明，你更在意什么？' --cutoff 2026-01-01 --output-dir outputs/interview-demo
+python3 scripts/interview.py demo --dir outputs/first-demo
+cat outputs/first-demo/interview.md
 ```
 
-命令创建证据包、同记录字段关联表source-map.json、独立baseline.json、提示词、绑定证据包的回答模板和运行记录，不自动调用模型或生成假回答。宿主 AI 读取 `outputs/interview-demo/prompt.txt` 后生成 `answer.json`，先按条目预检候选并保存原始失败记录：
+想看同一个人在新信息出现后怎样改变判断，可打开[酒店案例的两个分支](examples/change-demo.md)。下面的命令会用保存的合成回答和复核结果重建 16 份访谈，不读取真实档案，也不消耗模型额度。
 
 ```bash
-python3 scripts/plan_review.py precheck --bundle outputs/interview-demo/evidence.json --answer outputs/interview-demo/answer.json --output outputs/interview-demo/answer.checked.json --audit-output outputs/interview-demo/precheck.json
-python3 scripts/authentic_user.py check-answer --bundle outputs/interview-demo/evidence.json --answer outputs/interview-demo/answer.checked.json
+python3 scripts/replay_updates.py --dir outputs/changes
+cat outputs/changes/change-demo.md
 ```
 
-随后按 [SKILL交付流程](SKILL.md) 用宿主完成来源审核并确定性撤下歧义项；审核也消耗模型额度，不要求另外购买API。
+## 实际访谈
 
-新回答必须携带当前证据包的 `bundle_sha256`，wire_answer 的事实和判断选择来源目录编号，完整原文由脚本提取，态度估计、条件反应和假设分别审核；渲染器统一生成正文与 claims，避免两份清单失配。仍兼容读取 alpha.1 证据包；旧回答未绑定时会返回明确警告，建议重新生成。
+在安装后的宿主新会话中可直接说「使用 $authentic-user-v2027，根据授权档案里指定用户在 2026 年 1 月 1 日以前的酒店记录，模拟下次预订最在意的条件，给出证据和建议追问。」换成实际的授权用户 ID 和适用行业。详情见 [SKILL.md](SKILL.md)。
+
+脚本模式下，下面每一步都在同一私有目录进行。选择 `experience` 问经历，选 `priority` 问具体关注点。只有明确要求预测下一次同业评价时才选 `attitude`。使用与本次访谈匹配的新目录。
+
+```bash
+D="$(mktemp -d)/interview"
+python3 scripts/interview.py start --dir "$D" --profiles-dir examples/profiles --buyer-id demo-rich --question '酒店退改和价格透明，你更在意什么？' --industry domestic_hotel --cutoff 2026-01-01 --scope priority
+```
+
+1. 宿主读取 `prompt.txt`，依 `answer.template.json` 保存原始 `answer.json`。执行 `python3 scripts/interview.py review --dir "$D"`，检查 `precheck.json`。不要覆盖原回答。
+2. 宿主只按 `review-prompt.txt` 审核实际引用的完整来源，保存 `review.json`。执行 `python3 scripts/interview.py finish --dir "$D"`。
+3. 执行 `python3 scripts/interview.py verify --dir "$D"`。阅读 `interview.md`。若状态为 `pending`，脚本退出 2，报告只呈现可保留部分。其他错误时停止并检查材料。
+4. 通过只表明本机重算一致。支持不足、错误撤回和人工分歧仍需核查。分享时另行脱敏，避免传输完整证据包。低层旧入口及 v5 契约见[协议说明](references/decision-20261031.md)。
 
 ## 接入自己的本地档案
 
@@ -83,7 +87,7 @@ python3 scripts/validation_prep.py scan --profiles-dir /absolute/path/my-profile
 python3 scripts/validation_prep.py build --profiles-dir /absolute/path/my-profiles --input-dir /private/tmp/pilot-inputs --judge-dir /private/tmp/pilot-judge --comparison memory_vs_computed_baselines --response-protocol decision-bound-v5 --include-zero --max-records 24
 ```
 
-以上命令准备M记忆臂：默认四组各2人、四题、每题重复2次，8人32份提示词、64次生成和最多16批审核；Q2最近NPS及固定类别基线本地计算。新用户验证还须显式排除所有旧人、启用fresh_holdout并事前固定抽样规则，不能把默认分组材料称为独立新样本。具体见[新协议与验证计划](references/decision-20261031.md)。
+以上命令准备M记忆臂：默认四组各2人、四题、每题重复2次，8人32份提示词、64次生成和最多16批审核；Q2最近NPS及固定类别基线本地计算。新用户验证还须显式排除所有旧人、启用fresh_holdout并事前固定抽样规则，不能把默认分组材料称为独立新样本。本轮 4+4 抽样、版本冻结与来源盲评见[本版验证指南](references/validation-alpha16.md)。
 
 原标签—记忆双臂继续保留兼容入口，使用显式旧协议；不能将新M臂伪称标签对照或修改旧运行分母。准备不调用模型，实际取数/输入可用不代表模型效果已验证。输入与隐藏材料相互分离并保留在本地。
 
