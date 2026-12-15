@@ -2,7 +2,7 @@
 name: authentic-user-v2027
 description: "用本地个体历史档案生成有证据边界的模拟访谈，分开历史自述、来源字段与本次推断，并校验引用。适用于明确要求 v2027、个体记忆模拟或按真实用户 ID 访谈；需要授权本地档案，不附带真实用户数据。"
 metadata:
-  version: "2027.0.0-alpha.14"
+  version: "2027.0.0-alpha.15"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -56,14 +56,14 @@ python3 scripts/plan_review.py precheck --bundle /private/tmp/user-interview/evi
 python3 scripts/decision_review.py prompt --bundle /private/tmp/user-interview/evidence.json --answer /private/tmp/user-interview/answer.checked.json --output /private/tmp/user-interview/review-prompt.txt
 ```
 
-宿主只用该审核提示、实际所选完整字段及目录类型/日期索引，输出review.json。目录不含未选值，只用于核验可见范围和先后；不能用它猜未选内容。新审核decision-scope-v1按脚本分句覆盖，区分历史陈述、话题、未来条件/反应和证据边界。未校准、不保证未来等预测限定不是历史资料缺失；按本条推断关系选已有来源，不把限定句误标边界或留空合约引用。估计不是历史观测；支持有界推断不等于预测准确。每个组件按自己的完整来源审核，不能借其他组件补前提。
+宿主只用该审核提示、实际所选完整字段及目录类型/日期索引，输出review.json。目录不含未选值，只用于核验可见范围和先后；不能用它猜未选内容。新审核decision-scope-v1按脚本分句覆盖，区分历史陈述、话题、未来条件/反应和证据边界。未校准、不保证未来等预测限定不是历史资料缺失；按本条推断关系选已有来源，不把限定句误标边界或留空合约引用。估计不是历史观测；支持有界推断不等于预测准确。每个组件按自己的完整来源审核，不能借其他组件补前提。历史断言即便嵌在假设或反应中，通过时也须faithful_summary，不能以bounded_hypothesis豁免；明确的overclaim属于语义拒绝。预测首句为future_consequence，允许审核者明确拒绝，不把拒绝错记为待审。
 
 ```bash
 python3 scripts/decision_review.py finalize --bundle /private/tmp/user-interview/evidence.json --answer /private/tmp/user-interview/answer.checked.json --review /private/tmp/user-interview/review.json --audit-output /private/tmp/user-interview/review-audit.json --output /private/tmp/user-interview/answer.final.json
 python3 scripts/authentic_user.py check-answer --bundle /private/tmp/user-interview/evidence.json --answer /private/tmp/user-interview/answer.final.json
 ```
 
-错误reaction只撤本条；prediction有独立充分依据时继续保留，prediction自己不过关则null，绝不回填基线。自由证据缺失句按边界政策整条撤下；合约不完整记review_pending、隔离该组件，退出码2，其余有效组件保留。全局哈希或覆盖错误停止。保留原始、预检、审核和派生记录，不能把派生通过称原始全通过。模型审核不是独立人工认证。
+错误reaction只撤本条；prediction有独立充分依据时继续保留，prediction自己不过关则null，绝不回填基线。自由证据缺失句按边界政策整条撤下；合约不完整记review_pending、隔离该组件，退出码2，其余有效组件保留。全局哈希或覆盖错误停止。review-audit.json逐条记录component_decisions，含原atom_index、component_path、semantic_supported及kept/semantic_withdrawal/boundary_policy_withdrawal/review_pending四种状态；待审的semantic_supported为null。review_decision_counts按这四类互斥汇总，policy_with_semantic_rejection另外记录政策撤下且语义也不支持的交集，不重复加进总数。这些是处理计数，不能当作准确率。保留原始、预检、审核和派生记录，不能把派生通过称原始全通过。模型审核不是独立人工认证。
 
 交付AI估计、条件反应、历史基线、各自来源和未知边界，明确研究预览。渲染正文不可手改；字段提取忠实不认证原始自述真实或语义可靠。化名不是完全匿名，不展示真实ID和无关隐私，不自动上传真实证据。没有档案时按[README](README.md)用合成演示，不冒充研究结果。新追问建新目录，不能把旧模拟当新证据。
 
@@ -73,6 +73,6 @@ v5批试仅支持M个体记忆臂，8人四题两重复为64生成、最多16批
 
 仅在对应数据范围明确授权后发送真实资料，套餐登录或上一批同意不替代新批范围授权。仅用已确认现有套餐，不读API Key、不充值或付费回退，额度/传输错误即停。原始失败、无输出、待审、语义撤回与基线命中分别统计；AI direction未知时不能用基线替它记命中。重复先按用户平均，不当新人；当前assistant评分标assistant_review，独立人工评分必须实际发生才可如此标注。
 
-alpha.14通过213项离线工程检查与合成流程。alpha.13冻结的新8人正式试验已完成64生成/16批审核；原始41/64严格导入，审核后64份派生结果含5个待审组件，Q2为10/16→5/16，低于两个16/16的简单基线。全部目标均推荐，当前assistant评分不算独立人工验证。详见[完整结果、敏感性复核与后续修复](references/pilot-20261031-decision.md)。
+alpha.15修正审核状态及历史断言规则，补齐逐条处理记录，并让doctor拒绝低于Python 3.10的解释器；230项离线工程检查通过，另做合成宿主流程验证，未重跑真实模型。见[本次迭代与限制](references/iteration-20261215.md)。alpha.13冻结的新8人正式试验已完成64生成/16批审核；原始41/64严格导入，审核后64份派生结果含5个待审组件，Q2为10/16→5/16，低于两个16/16的简单基线。全部目标均推荐，当前assistant评分不算独立人工验证。详见[完整结果、敏感性复核与后续修复](references/pilot-20261031-decision.md)。
 
-修复只作已见数据事后回归；新政策下的模型漏放、误撤和预测能力仍待未见用户及独立评审验证。alpha.1–alpha.13证据包继续读取，alpha.13保持v5提示选择，alpha.12及更早保留旧协议入口。新增v5校验可能拒绝旧候选中的冲突或错栏；完整复现旧冻结运行须使用其源码快照，不换schema、指令或执行文件，也不改原结果。旧v4宿主仍使用scope_review.py；历史alpha.9缺失保留。
+修复只作已见数据事后回归；新政策下的模型漏放、误撤和预测能力仍待未见用户及独立评审验证。alpha.1–alpha.14证据包继续读取，alpha.13/14保持v5提示选择，alpha.12及更早保留旧协议入口。新增v5校验可能拒绝旧候选中的冲突或错栏；完整复现旧冻结运行须使用其源码快照，不换schema、指令或执行文件，也不改原结果。旧v4宿主仍使用scope_review.py；历史alpha.9缺失保留。

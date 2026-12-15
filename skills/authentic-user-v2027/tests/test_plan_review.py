@@ -32,7 +32,11 @@ class PlanReviewTests(unittest.TestCase):
   self.lifecycle(False,'atomic-bound-v4',source_protocol=scope.NAME,comparison_kind=fm.vp.MEMORY_COMPARISON)
  def test_decision_protocol_complete_lifecycle(self):
   self.lifecycle(False,decision.NAME,source_protocol=dr.NAME,comparison_kind=fm.vp.MEMORY_COMPARISON)
- def lifecycle(self,invalid,protocol_name="field-bound-v3",review_invalid=False,batch_invalid=False,source_protocol=None,clause_invalid=False,comparison_kind=fm.vp.TAG_COMPARISON):
+ def test_decision_component_outcomes_cover_every_candidate_in_mixed_lifecycle(self):
+  self.lifecycle(False,decision.NAME,source_protocol=dr.NAME,comparison_kind=fm.vp.MEMORY_COMPARISON,decision_mixed=True)
+ def test_decision_audit_rejects_tampered_component_decisions(self):
+  self.lifecycle(False,decision.NAME,source_protocol=dr.NAME,comparison_kind=fm.vp.MEMORY_COMPARISON,decision_tamper=True)
+ def lifecycle(self,invalid,protocol_name="field-bound-v3",review_invalid=False,batch_invalid=False,source_protocol=None,clause_invalid=False,comparison_kind=fm.vp.TAG_COMPARISON,decision_mixed=False,decision_tamper=False):
   f=fm.ValidationWorkflowTests();f.setUp()
   try:
    root=f.root/'review-plan';root.mkdir();inputs=root/'inputs'
@@ -61,6 +65,13 @@ class PlanReviewTests(unittest.TestCase):
     if instructions=='synthetic' and protocol_name==decision.NAME:
      context=vw.decode_prompt(prompt)[1]['user_context'];book=sr.lookup(context['evidence']);ref=next(r for r,v in book.items() if v.get('field')=='score')
      wire=decision.empty();wire['facts']=[ref];wire['reactions']=[{'text':'如果此次体验改变，可能影响评价。','source_refs':[ref],'confidence':'low'}]
+     if decision_mixed:
+      wire['reactions'][0]['text']=[
+       '如果此次体验改变，可能影响评价。',
+       '如果此前获得赔付，可能愿意推荐。',
+       '如果此次体验改变，可能影响评价；所选资料未提到投诉。',
+       '如果此次评分改变，可能影响态度。',
+      ][(len(counter)-1)%4]
      if context['capability']['level']=='individual_memory':wire['prediction']={'direction':'passive','reason':'仅依据所选历史评分作未校准估计。','source_refs':[ref],'confidence':'low'}
     if instructions=='synthetic' and invalid and len(counter)==1:wire['direction']='promoter'
     if instructions!='synthetic':wire={'reviews':[{'review_id':t['review_id'],'wire_sha256':t['wire_sha256'],'evidence_sha256':t['evidence_sha256'],'items':[]} for t in json.loads(prompt)['tasks']]}
@@ -79,6 +90,15 @@ class PlanReviewTests(unittest.TestCase):
     if instructions!='synthetic' and protocol_name==decision.NAME:
      for row,task in zip(wire['reviews'],json.loads(prompt)['tasks']):
       row['review_version']=4;row['items']=[{'atom_index':a['atom_index'],'clauses':[{'clause_index':c['clause_index'],'role':'future_consequence' if a['kind']=='attitude_estimate' or c['clause_index']>0 else 'future_condition','premise':'grounded','scope':'within_source','inference':'bounded_hypothesis','source_refs':a['selected_refs'],'issue':'none','problem_span':'','reason':'Synthetic assembly fixture, not model validation.'} for c in a['clauses']]} for a in task['atom_bindings']]
+      if decision_mixed:
+       for item,atom in zip(row['items'],task['atom_bindings']):
+        if atom['kind']!='conditional_forecast':continue
+        if '此前获得赔付' in atom['text']:
+         item['clauses'][0].update(premise='unsupported',inference='overclaim',issue='unsupported_presupposition',problem_span=atom['clauses'][0]['text'],reason='Synthetic selected score does not show an earlier compensation event.')
+        elif '未提到投诉' in atom['text']:
+         item['clauses'][-1].update(role='evidence_boundary',inference='faithful_summary')
+        elif '评分改变' in atom['text']:
+         item['clauses'][0]['source_refs']=[]
     if instructions!='synthetic' and review_invalid and len(counter)==65:wire['reviews'][0]['wire_sha256']='wrong-candidate'
     if instructions!='synthetic' and batch_invalid:wire={'reviews':[]}
     return {'text':json.dumps(wire),'response':{'id':'synthetic-'+str(len(counter)),'status':'completed','model':model,'usage':{'input_tokens':100,'output_tokens':50}},'request_body_sha256':hashlib.sha256(json.dumps(body,ensure_ascii=False).encode()).hexdigest(),'paid_fallback_used':False}
@@ -86,7 +106,7 @@ class PlanReviewTests(unittest.TestCase):
    with patch.object(cp,'PlanClient',return_value=client),patch('builtins.print'):
     self.assertEqual(pt.execute(rd,'unused',consent)['status'],'completed_with_structural_failures' if invalid else 'completed')
     state=pr.execute(rd,'unused',consent)
-    self.assertEqual(state['status'],'stopped_review_contract' if batch_invalid else 'completed_with_review_rejections' if review_invalid else 'completed_with_pending_reviews' if clause_invalid else 'completed')
+    self.assertEqual(state['status'],'stopped_review_contract' if batch_invalid else 'completed_with_review_rejections' if review_invalid else 'completed_with_pending_reviews' if clause_invalid or decision_mixed else 'completed')
    if batch_invalid:
     dest=root/'source-review';self.assertEqual(len(counter),len(calls)+1)
     self.assertEqual(state['reviewed_answers'],0);self.assertEqual(state['completed_batches'],1)
@@ -97,7 +117,34 @@ class PlanReviewTests(unittest.TestCase):
     return
    a=pr.audit(rd);self.assertEqual(a['global_review_rejections'],int(review_invalid));self.assertEqual(len(list((root/'source-review').glob('*.review-rejected.json'))),int(review_invalid));self.assertEqual(len(list((root/'source-review').glob('*.final.json'))),len(calls)-int(invalid)-int(review_invalid));self.assertEqual(a['structural_rejections'],int(invalid));self.assertEqual(a['reviewed_answers'],len(calls)-int(invalid));self.assertEqual(a['completed_batches'],len(calls)//4);self.assertEqual(len(counter),len(calls)*5//4)
    if source_protocol:
-    self.assertEqual(a['review_model'],'synthetic-review-model');self.assertEqual(a['review_pending_atom_count'],int(clause_invalid));self.assertEqual(a['all_atom_reviews_valid'],not clause_invalid)
+    self.assertEqual(a['review_model'],'synthetic-review-model')
+    if not decision_mixed:self.assertEqual(a['review_pending_atom_count'],int(clause_invalid));self.assertEqual(a['all_atom_reviews_valid'],not clause_invalid)
+   if protocol_name==decision.NAME:
+    dest=root/'source-review';plan=au.read_object(dest/'plan.json');key=au.read_object(dest/'private-key.json')
+    planned={key[task['review_id']]['call_id']:task for task in plan['tasks']}
+    totals={name:0 for name in ('components','kept','semantic_withdrawal','boundary_policy_withdrawal','review_pending','policy_with_semantic_rejection')}
+    final_paths=sorted(dest.glob('*.final.json'))
+    self.assertEqual(len(final_paths),len(planned))
+    for path in final_paths:
+     derived=au.read_object(path);task=planned[derived['call_id']];outcomes=derived['component_decisions']
+     self.assertEqual([(row['atom_index'],row['component_path']) for row in outcomes],[(atom['atom_index'],atom['component_path']) for atom in task['atom_bindings']])
+     per_candidate={'components':len(outcomes),**{name:sum(row['status']==name for row in outcomes) for name in ('kept','semantic_withdrawal','boundary_policy_withdrawal','review_pending')},'policy_with_semantic_rejection':sum(row['status']=='boundary_policy_withdrawal' and row['semantic_supported'] is False for row in outcomes)}
+     self.assertEqual(derived['review_decision_counts'],per_candidate)
+     self.assertEqual(per_candidate['components'],sum(per_candidate[name] for name in ('kept','semantic_withdrawal','boundary_policy_withdrawal','review_pending')))
+     for name,value in per_candidate.items():totals[name]+=value
+    self.assertEqual(a['review_decision_counts'],totals)
+    self.assertEqual(totals['components'],sum(len(task['atom_bindings']) for task in planned.values()))
+    self.assertEqual(a['review_pending_atom_count'],totals['review_pending'])
+    if decision_mixed:
+     for status in ('kept','semantic_withdrawal','boundary_policy_withdrawal','review_pending'):self.assertGreater(totals[status],0)
+     self.assertFalse(a['all_atom_reviews_valid']);self.assertFalse(a['all_assessments_usable'])
+    if decision_tamper:
+     path=final_paths[0];original=path.read_bytes();derived=au.read_object(path)
+     derived['component_decisions'][0]['status']='semantic_withdrawal'
+     path.write_text(json.dumps(derived))
+     with self.assertRaisesRegex(au.InputError,'Derived output not reproducible'):pr.audit(rd)
+     path.write_bytes(original)
+     self.assertEqual(pr.audit(rd)['review_decision_counts'],totals)
    receipt=next((root/'source-review').glob('*.receipt.json'));receipt.write_text(receipt.read_text()+' ')
    with self.assertRaises(au.InputError):pr.audit(rd)
   finally:f.tearDown()

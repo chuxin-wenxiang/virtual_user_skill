@@ -14,10 +14,10 @@ from pathlib import Path
 import re
 import sys
 
-VERSION = "2027.0.0-alpha.14"
-SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", VERSION}
-DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", VERSION}
-CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", VERSION}
+VERSION = "2027.0.0-alpha.15"
+SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", VERSION}
+DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", VERSION}
+CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", VERSION}
 LOCAL_TZ = timezone(timedelta(hours=8))
 INDUSTRIES = {
     "airplane": "国内机票", "domestic_hotel": "国内酒店",
@@ -351,7 +351,7 @@ def validate_bundle(bundle):
             raise InputError("Evidence violates industry filter")
     if evidence != sorted(evidence, key=lambda row: (date_value(row["date"]), row["kind"], row["source_record_sha256"])):
         raise InputError("Evidence must be ordered chronologically")
-    capability, summary = summarize(evidence, bundle["skill_version"] in ("2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", VERSION), resolve_score_ties=bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS)
+    capability, summary = summarize(evidence, bundle["skill_version"] in ("2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", VERSION), resolve_score_ties=bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS)
     if capability != bundle["capability"] or summary != bundle.get("derived_summary"):
         raise InputError("Derived fields do not match selected evidence")
     if bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS:
@@ -620,8 +620,10 @@ def main(argv=None):
         if args.command == "doctor":
             root = resolve_root(args.profiles_dir)
             dirs = {name: (root / name).is_dir() for name in ("archives_v2027", "archives_extended")}
-            ok = any(dirs.values())
+            python_supported = sys.version_info >= (3, 10)
+            ok = python_supported and any(dirs.values())
             print(json.dumps({"ok": ok, "skill_version": VERSION, "python": sys.version.split()[0],
+                              "python_supported": python_supported, "minimum_python": "3.10",
                               "archive_directories": dirs, "network_required": False,
                               "validation_status": "experimental_unvalidated"}, ensure_ascii=False, indent=2))
             return 0 if ok else 1

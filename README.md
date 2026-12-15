@@ -2,13 +2,15 @@
 
 ## v2027 preview
 
-[Individual-memory Skill](skills/authentic-user-v2027/README.md), version `2027.0.0-alpha.14`, keeps the AI next-NPS estimate, conditional reactions and script-computed historical baseline separate. Each component has its own selected sources; a baseline never fills an AI abstention. Full source anchors are extracted by scripts.
+[Individual-memory Skill](skills/authentic-user-v2027/README.md), version `2027.0.0-alpha.15`, keeps the AI next-NPS estimate, conditional reactions and script-computed historical baseline separate. Each component has its own selected sources; a baseline never fills an AI abstention. Full source anchors are extracted by scripts.
 
 The alpha.13 frozen trial completed 64 generations and 16 source-review batches on eight previously unused users: 41/64 raw strict imports, 64 derived files, and five isolated pending component reviews. Attitude hits were 10/16 raw and 5/16 final, versus 16/16 for both persistence and constant-promoter baselines. All held-out categories were promoter. Source-first assistant ratings still found three partially supported final components, or eight under a stricter sensitivity review. **Predictive improvement and independent human validation remain unproven.** See the [complete results and limits](skills/authentic-user-v2027/references/pilot-20261031-decision.md).
 
 Alpha.14 fixes misplaced category estimates, unsupported category continuation, conflicting unknown codes and metadata anchors. Review receives a value-free structural/date index and an explicit NPS mapping; uncertainty qualifications are separated from missing-history claims. All 213 offline checks pass. These are post-trial fixes and seen-data replays, with no additional model requests or claim of new independent effectiveness. Original trial files and the alpha.13 release remain unchanged.
 
 Ordinary use runs on the host model without requiring a separately purchased API. Real archives, inputs, hidden answers and credentials stay local. The [open-source review](docs/v2027-open-source-review-20261031.md) records useful methods and their limits. Prior incomplete trials and the existing implementation below remain available.
+
+Alpha.15 fixes explicit overclaim rejections being misclassified as pending, and prevents historical claims from passing under a bounded-hypothesis label. Component decisions and reproducible process counts now distinguish semantic rejection, boundary policy and incomplete review. Doctor enforces Python 3.10+. 230 offline checks pass; this iteration makes no external model requests and establishes no new real-user accuracy. See the [iteration record](skills/authentic-user-v2027/references/iteration-20261215.md).
 
 > **AI virtual users powered by 54k+ real, anonymized user-research scenarios.**
 > Stop interviewing prompt-engineered personas. Start talking to ones built from actual data.

@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FILES = {
+    "tests/test_decision_review_contract.py", "references/iteration-20261215.md",
     "references/pilot-20261031-decision.md",
     "scripts/attitude_baseline.py", "scripts/decision_protocol.py", "scripts/decision_review.py",
     "tests/test_decision_protocol.py", "examples/answer-decision-demo.json", "references/decision-20261031.md",

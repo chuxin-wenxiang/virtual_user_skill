@@ -56,9 +56,10 @@ def outbound_tasks(batch, protocol):
 def derive(evidence, wire, review, run, level=None, industry=None):
     ap, ar = protocols(run)
     if ap is decision_protocol:
-        errors=[];policy=[]
-        final=ar.apply(evidence,wire,review,errors,policy,level,industry)
-        return {"answer":ap.render(evidence,final,level,industry),"review_contract_errors":errors,"policy_withdrawals":policy}
+        errors=[];policy=[];decisions=[]
+        final=ar.apply(evidence,wire,review,errors,policy,level,industry,decisions)
+        return {"answer":ap.render(evidence,final,level,industry),"review_contract_errors":errors,"policy_withdrawals":policy,
+                "component_decisions":decisions,"review_decision_counts":ar.decision_counts(decisions)}
     if ap is atomic_protocol:
         errors = []
         policy=[]
@@ -239,7 +240,7 @@ def audit(run_dir):
     vw.require({p.name for p in dest.glob('*.final.json')}=={n.replace('.assessment.','.final.') for n in expected_files},'Incomplete or extra final outputs')
     vw.require({p.name for p in dest.glob('*.rejected.json')}=={c+'.rejected.json' for c in rejected},'Rejected output grid differs')
     for cid,row in rejected.items():vw.require(au.read_object(dest/(cid+'.rejected.json'))==row,'Structural rejection changed')
-    total_in=total_out=reviewed=global_rejections=0;ids=set();intervals=[];hashes={}
+    total_in=total_out=reviewed=global_rejections=0;ids=set();intervals=[];hashes={};decision_outcomes=[]
     for offset in range(0,len(plan['tasks']),4):
         batch=plan['tasks'][offset:offset+4];bid=f'B{offset//4+1:03d}'
         receipt=au.read_object(dest/(bid+'.receipt.json'));index=au.read_object(dest/(bid+'.index.json'))
@@ -274,12 +275,15 @@ def audit(run_dir):
             derived=au.read_object(dest/(cid+'.final.json'))
             if ap in (atomic_protocol,decision_protocol): expected.update(original_wire_sha256=ar.digest(source), precheck=log)
             vw.require(derived['call_id']==cid and derived['candidate_sha256']==ar.digest(candidate) and derived['assessment_sha256']==ar.digest(assessment) and all(derived.get(k)==v for k,v in expected.items()),'Derived output not reproducible from review')
+            if ap is decision_protocol:decision_outcomes.extend(derived['component_decisions'])
             reviewed+=1
     vw.require(all(intervals[i][1]<=intervals[i+1][0] for i in range(len(intervals)-1)),'Overlapping source review calls')
     state=au.read_object(dest/'status.json');vw.require(state['status'] in ('completed','completed_with_review_rejections','completed_with_pending_reviews') and state['reviewed_answers']==reviewed==len(records) and state['structural_rejections']==len(rejected) and state.get('global_review_rejections',0)==global_rejections and state['completed_batches']==len(ids) and state['input_tokens']==total_in and state['output_tokens']==total_out,'Source review counters mismatch')
     pending=sum(len(au.read_object(p).get('review_contract_errors',[])) for p in dest.glob('*.final.json'))
     if protocol in (clause_review.NAME,scope_review.NAME,decision_review.NAME):vw.require(state['review_pending_atoms']==pending,'Pending atom count differs')
-    return {'local_integrity_passed':True,'provider_verified_independently':False,'total_candidates':len(calls),'structural_rejections':len(rejected),'reviewed_answers':reviewed,'global_review_rejections':global_rejections,'all_assessments_usable':global_rejections==0 and pending==0,'all_atom_reviews_valid':pending==0,'valid_assessments':reviewed-global_rejections,'review_contract_error_atoms':pending,'review_pending_atom_count':pending if protocol in (clause_review.NAME,scope_review.NAME,decision_review.NAME) else 0,'review_protocol':protocol,'review_model':plan['model'],'boundary_policy_withdrawals':sum(len(au.read_object(p).get('policy_withdrawals',[])) for p in dest.glob('*.final.json')),'completed_batches':len(ids),'unique_response_ids':len(ids),'overlapping_calls':0,'input_tokens':total_in,'output_tokens':total_out,'paid_fallback_used':False,'receipt_index_sha256':vw.digest(hashes),'origin':'separate_plan_model_context; not independent human'}
+    result = {'local_integrity_passed':True,'provider_verified_independently':False,'total_candidates':len(calls),'structural_rejections':len(rejected),'reviewed_answers':reviewed,'global_review_rejections':global_rejections,'all_assessments_usable':global_rejections==0 and pending==0,'all_atom_reviews_valid':pending==0,'valid_assessments':reviewed-global_rejections,'review_contract_error_atoms':pending,'review_pending_atom_count':pending if protocol in (clause_review.NAME,scope_review.NAME,decision_review.NAME) else 0,'review_protocol':protocol,'review_model':plan['model'],'boundary_policy_withdrawals':sum(len(au.read_object(p).get('policy_withdrawals',[])) for p in dest.glob('*.final.json')),'completed_batches':len(ids),'unique_response_ids':len(ids),'overlapping_calls':0,'input_tokens':total_in,'output_tokens':total_out,'paid_fallback_used':False,'receipt_index_sha256':vw.digest(hashes),'origin':'separate_plan_model_context; not independent human'}
+    if ap is decision_protocol:result['review_decision_counts']=decision_review.decision_counts(decision_outcomes)
+    return result
 
 def main():
     import sys

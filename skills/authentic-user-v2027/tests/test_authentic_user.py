@@ -8,6 +8,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+from contextlib import redirect_stdout
+from io import StringIO
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
@@ -41,6 +44,20 @@ class EvidenceTests(unittest.TestCase):
         answer = json.loads((ROOT / "examples/answer-demo.json").read_text())
         answer["bundle_sha256"] = self.bundle()["bundle_sha256"]
         return answer
+
+    def test_doctor_rejects_unsupported_python_even_with_profiles(self):
+        output=StringIO()
+        with mock.patch.object(au.sys,'version_info',(3,9,6)),redirect_stdout(output):
+            code=au.main(['doctor','--profiles-dir',str(self.root)])
+        result=json.loads(output.getvalue())
+        self.assertEqual(code,1);self.assertFalse(result['ok']);self.assertFalse(result['python_supported'])
+        self.assertTrue(any(result['archive_directories'].values()))
+
+    def test_doctor_does_not_confuse_supported_python_with_missing_profiles(self):
+        with tempfile.TemporaryDirectory() as root,redirect_stdout(StringIO()) as output:
+            code=au.main(['doctor','--profiles-dir',root])
+        result=json.loads(output.getvalue())
+        self.assertEqual(code,1);self.assertTrue(result['python_supported']);self.assertFalse(result['ok'])
 
     def test_cutoff_excludes_hidden_and_full_history_derivatives(self):
         bundle = self.bundle()
@@ -198,6 +215,14 @@ class EvidenceTests(unittest.TestCase):
 
     def test_alpha13_bundle_keeps_decision_prompt_after_version_bump(self):
         bundle=self.bundle();bundle['skill_version']='2027.0.0-alpha.13'
+        bundle['bundle_sha256']=au.bundle_digest(bundle)
+        self.assertEqual(au.validate_bundle(bundle),bundle)
+        prompt=au.render_prompt(bundle)
+        self.assertIn('decision-bound-v5',prompt)
+        self.assertIn('独立脚本基线',prompt)
+
+    def test_alpha14_bundle_keeps_decision_prompt_and_baseline_after_version_bump(self):
+        bundle=self.bundle();bundle['skill_version']='2027.0.0-alpha.14'
         bundle['bundle_sha256']=au.bundle_digest(bundle)
         self.assertEqual(au.validate_bundle(bundle),bundle)
         prompt=au.render_prompt(bundle)

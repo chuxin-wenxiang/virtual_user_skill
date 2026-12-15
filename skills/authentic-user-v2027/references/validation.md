@@ -233,3 +233,14 @@ AI命中只读取answer.direction，prediction为空仍unknown；渲染中的bas
 alpha.13的新8人已经完成64次生成和16批来源审核；来源支持先封存，模型阶段结束后才开隐藏目标与来源逐项结果。初评与事后严格敏感性复核分别保存，当前assistant不是独立人工。完整分母、Q2基线、Q3潜在内容与严格交付之别见[结果报告](pilot-20261031-decision.md)。
 
 当前v5预检另记unknown_errors，估计保留才去掉冲突的no_supported_estimate，不改写原文；错栏估计与无本条score的类别延续按组件隔离。类型/日期完整目录只核范围，不补未选值。新代码和审核提示改变后，旧批试只能按冻结源码复现；本地预检回放不能冒充新模型验证，也不能把旧审核绑定到已变候选。
+
+
+## alpha.15：审核判定分类与合成工程回归
+
+当前 v5 的局部来源审核补充四种互斥组件结果：`kept`、`semantic_withdrawal`、`boundary_policy_withdrawal`、`review_pending`。普通 finalize 审计和 v5 批审派生记录中的 `component_decisions` 保留组件原位置及语义结果，`review_decision_counts` 汇总；`plan_review.audit` 另给汇总计数。`policy_with_semantic_rejection` 仅是边界撤回中同时语义未通过的交叉计数，不重复计入分母。预检失败与全局审核拒绝继续单列，处理计数不等于审核准确率。
+
+预测首句明确判为 overclaim 且合约完整时，按语义撤回处理，不再误记待审。历史断言即便出现在假设、条件反应或预测理由里，通过也须是有来源的 faithful_summary；bounded_hypothesis 不能豁免历史断言。角色与推断类型错配仍隔离为 review_pending，明确语义拒绝与合约不完整分别报告。
+
+本次是合成工程回归，完整离线工程检查共 230 项通过。另有修复前 alpha.14 发布包的八步宿主 CLI 合成使用，原始操作曾误读含截止后隐藏合成夹具的 demo 文件，已披露；不能称盲测、真实用户效果或独立人工评审。来源复核由当前 assistant 完成。0 次外部模型请求，没有新增 API/服务费用。doctor 新增 Python 3.10 环境门禁；旧 Python 3.9.6 的八步成功不等于本版受支持环境复验。随后以当前 alpha.15 和 Python 3.12.13 重跑八步，全部退出 0，doctor 确认受支持，最终绑定检查通过；复用已见合成回答及审核，仅更新绑定哈希，没有新语义生成或复核。review_decision_counts 为 5 个组件均 kept，其余三状态及 policy_with_semantic_rejection 均为 0。这是非盲工程复用，不计为新用户或效果样本。
+
+alpha.13 的实际新 8 人数字及 5 个待审组件保持冻结原事实，本次不重算旧分母、不改原始或派生结果。完整判定口径与限制见[本次迭代记录](iteration-20261215.md)。
