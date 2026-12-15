@@ -46,7 +46,7 @@ def initial(bundle,scope):
     prompt=fp.guided(bundle,scope)
     template={'bundle_sha256':bundle['bundle_sha256'],'answer_mode':answer_mode(bundle),'wire_answer':dp.empty()}
     return {'evidence.json':bundle,'prompt.txt':prompt,'answer.template.json':template,
-            'run.json':{'workflow':'scoped-v1','version':au.VERSION,'scope':scope,'model_called_by_script':False,
+            'run.json':{'workflow':'scoped-v1','version':bundle['skill_version'],'scope':scope,'model_called_by_script':False,
                         'bundle_sha256':bundle['bundle_sha256'],'prompt_sha256':vw.text_digest(prompt),
                         'template_sha256':vw.digest(template),'schema_sha256':vw.digest(fp.schema(scope))}}
 

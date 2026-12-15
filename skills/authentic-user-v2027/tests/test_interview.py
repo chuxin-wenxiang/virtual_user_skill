@@ -148,6 +148,24 @@ class Interview(unittest.TestCase):
         self.assertIn('不足以确认',body)
         self.assertNotIn('## 历史证据',body)
 
+    def test_missing_payout_does_not_turn_partial_history_into_evidence_of_success(self):
+        b=au.prepare(ROOT/'examples/profiles','demo-rich','投诉有赔付吗？金额多少？',
+                     industry='domestic_hotel',cutoff='2026-01-01',max_records=1)
+        self.assertIn('其他数组留空',fp.guided(b,'experience'))
+        self.assertNotIn('其他数组留空',fp.guided(b,'priority'))
+        it.start(self.d,b,'experience')
+        original=au.read_object(self.d/'answer.template.json')
+        original['wire_answer'].update(facts=['F001'],unknowns=['missing_complaint_compensation','missing_amount'])
+        vw.save(self.d/'answer.json',original)
+        it.step(self.d,'review')
+        vw.save(self.d/'review.json',dict(review_version=4,evidence_sha256=vw.digest(b['evidence']),
+                                         wire_sha256=vw.digest(original['wire_answer']),items=[]))
+        it.step(self.d,'finish')
+        self.assertEqual(it.step(self.d,'verify')['status'],'verified')
+        body=(self.d/'interview.md').read_text()
+        for text in ('1/6 条可用记录','不能据此认定投诉成功','F001','不足以确认具体金额'):
+            self.assertIn(text,body)
+
     def test_unlinked_history_in_facts_only_mode_has_no_forecast(self):
         b=au.prepare(ROOT/'examples/profiles','demo-sparse','历史是什么？')
         self.assertEqual(b['capability']['level'],'facts_only')

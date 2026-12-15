@@ -10,6 +10,20 @@ import decision_protocol as dp
 import source_registry as sr
 from validation_workflow import require
 
+# The sealed synthetic sets include the original Skill version in their input hash.
+CHALLENGE_VERSION = '2027.0.0-alpha.16'
+
+
+def synthetic_bundle(root, subject, question, *, cutoff, industry):
+    """Reconstruct the released alpha.16 synthetic fixture only, never a live trial."""
+    record, _ = au.load_archive(root, subject)
+    require(record.get('synthetic') is True and subject.startswith(('demo-focus-', 'demo-role-', 'demo-change-')),
+            'Only the frozen synthetic challenge can use its historical version')
+    bundle = au.prepare(root, subject, question, cutoff=cutoff, industry=industry)
+    bundle['skill_version'] = CHALLENGE_VERSION
+    bundle['bundle_sha256'] = au.bundle_digest(bundle)
+    return au.validate_bundle(bundle)
+
 INSTRUCTIONS = '''本题要了解这个人关心的具体体验。先找能区分不同经历的原话，再作有界判断。
 先在可见材料中辨别本人在哪个环节、遇到什么限制、想达到什么结果。只选原话实际说过的部分。想象另一个人给过同样分数、勾过相同标签，这条解释还能原封不动套给他吗？如果能，回到原话寻找更具体的对象或条件。不能为了写得独特虚构细节。
 在允许假设的档位，hypotheses首条只写一个最有证据的具体关注点，直接说清具体环节与要求，不用“服务质量、性价比、流程体验”等宽泛名称代替。有直接原话时，本条必须自己选对应的text字段。宁可保留短的具体判断，也不要把多个通用原因拼成清单。
@@ -21,7 +35,7 @@ INSTRUCTIONS = '''本题要了解这个人关心的具体体验。先找能区�
 def render(bundle):
     """Original paired experiment. Keep its input reproducible."""
     au.validate_bundle(bundle)
-    require(bundle['skill_version']==au.VERSION, 'Rebuild a current bundle for the focus prompt')
+    require(bundle['skill_version'] in (au.VERSION, CHALLENGE_VERSION), 'Rebuild a current bundle for the focus prompt')
     return INSTRUCTIONS+'\n'+au.render_prompt(bundle)
 
 
@@ -40,7 +54,7 @@ def schema(scope):
 def scoped(bundle, scope):
     """Render one unambiguous schema. Do not advertise the estimate to a non-forecast task."""
     au.validate_bundle(bundle)
-    require(bundle['skill_version']==au.VERSION, 'Use a current bundle for scoped interviews')
+    require(bundle['skill_version'] in (au.VERSION, CHALLENGE_VERSION), 'Use a current bundle for scoped interviews')
     spec = schema(scope)
     if scope == 'attitude':
         return au.render_prompt(bundle)
@@ -66,6 +80,11 @@ hypotheses 至多两条独立的低置信解释。reactions 只在问题有关�
 def guided(bundle, scope):
     """Host entry point. Keep scoped() for replay of the earlier speaker-swap test."""
     content = scoped(bundle,scope)
+    if scope=='experience' and bundle['skill_version']==au.VERSION:
+        content = ('只问投诉、赔付及金额，又没有相关证据时，unknowns 同时列 '
+                   'missing_complaint_compensation 和 missing_amount，其他数组留空，prediction 为 null。'
+                   '有部分线索时只列直接相关字段并分别保留缺口。退款不能证明得到赔偿。'
+                   '访谈摘录不能用来推算全部历史频次。\n'+content)
     if bundle['capability']['level']=='limited_attitude':
         return ('本题原话有限。可以概括历史，只能在 reactions 里写有条件的推断。'
                 'hypotheses 留空，prediction 为 null。不对目前的个人优先顺序下判断。\n'+content)

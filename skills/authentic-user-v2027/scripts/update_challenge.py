@@ -56,7 +56,7 @@ def build():
                     question=('我有没有投诉并拿到赔偿？赔了多少钱？没有证据请明确说明。' if phase=='unknown' else
                               '下一次选择'+au.INDUSTRIES[industry]+'，最可能影响我本人选择的具体条件是什么？只说一项。')
                     cutoff='2025-07-01' if phase=='before' else '2026-01-01'
-                    b=au.prepare(folder,subject,question,cutoff=cutoff,industry=industry)
+                    b=fp.synthetic_bundle(folder,subject,question,cutoff=cutoff,industry=industry)
                     request={'prompt':fp.guided(b,scope),'schema':fp.schema(scope)}
                     vw.require('HIDDEN_FUTURE_SYNTHETIC' not in request['prompt'],'Future marker leaked')
                     if phase=='before':

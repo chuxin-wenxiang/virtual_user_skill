@@ -56,7 +56,7 @@ def build():
                          'L2_attitude':{'nps_history':history,'verbatims':records}}
                 vw.save(root/'archives_v2027'/(subject+'.json'),profile)
                 question=vp.PROTOCOL['questions']['Q3'].format(industry=au.INDUSTRIES[industry])
-                bundle=au.prepare(root,subject,question,cutoff='2026-01-01',industry=industry)
+                bundle=focus_prompt.synthetic_bundle(root,subject,question,cutoff='2026-01-01',industry=industry)
                 ref=next(k for k,v in sr.lookup(bundle['evidence']).items() if v.get('value')==quote)
                 for arm in ('base','focus'):
                     text=(au.render_prompt if arm=='base' else focus_prompt.render)(bundle)

@@ -54,7 +54,7 @@ def build():
                 vw.save(root/'archives_v2027'/(subject+'.json'),{'synthetic':True,'buyer_id':subject,
                     'L2_attitude':{'nps_history':history,'verbatims':records}})
                 for form,q in enumerate(QUESTIONS):
-                    bundle=au.prepare(root,subject,q.format(industry=au.INDUSTRIES[industry]),
+                    bundle=fp.synthetic_bundle(root,subject,q.format(industry=au.INDUSTRIES[industry]),
                                       cutoff='2026-01-01',industry=industry)
                     book=sr.lookup(bundle['evidence'])
                     ref=next(k for k,v in book.items() if v.get('value')==quote)

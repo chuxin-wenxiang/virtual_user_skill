@@ -23,7 +23,7 @@ def inputs():
     saved = au.read_object(FIXTURE)
     _, key, design = uc.design()
     indexed = {f'A{i:03d}': j for i, j in enumerate(key['cases'], 1)}
-    vw.require(saved.get('synthetic') is True and saved.get('skill_version') == au.VERSION
+    vw.require(saved.get('synthetic') is True and saved.get('skill_version') == uc.fp.CHALLENGE_VERSION
                and saved.get('design') == design and set(saved['cases']) == set(indexed)
                and vw.digest(saved) == FIXTURE_DIGEST, 'Synthetic replay or generation inputs changed')
     return indexed, saved['cases']
@@ -108,6 +108,7 @@ def replay(directory):
     vw.require(EXAMPLE.read_bytes() == text.encode('utf-8'), 'Illustrated case differs from fixture')
     au.write_new(root/'change-demo.md', text)
     summary = {'synthetic': True, 'model_calls': 0, 'reports': len(scores),
+               'fixture_version': uc.fp.CHALLENGE_VERSION, 'reader_version': au.VERSION,
                'raw_pass': sum(s['raw']['pass'] for s in scores.values()),
                'final_pass': sum(s['final']['pass'] for s in scores.values()),
                'posthoc_pass': sum(s['additional_check'] for s in scores.values()),

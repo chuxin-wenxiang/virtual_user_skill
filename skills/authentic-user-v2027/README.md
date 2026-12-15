@@ -1,6 +1,6 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.16` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.17` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
 
 **先看一份[合成访谈](examples/interview-demo.md)**。用户谈到退改条件和付款总价，材料能支持两个关注点，但不足以判定谁排第一。脚本按引用提取历史原话，报告清楚区分当时说过的内容、AI 这次的推断、未知和建议追问。
 
@@ -19,13 +19,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.16) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.17) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.16.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.17.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.16.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.17.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
@@ -45,6 +45,17 @@ cat outputs/first-demo/interview.md
 python3 scripts/replay_updates.py --dir outputs/changes
 cat outputs/changes/change-demo.md
 ```
+
+## 先查历史里出现过几次
+
+例如「这个人最常勾选什么标签，原话里几次提到退改？」在[合成档案](examples/frequency-demo.md)的 3 个调查时点，3 种不同标签各出现一次。另有 3 个有效反馈时点，其中 2 个提到“退改”。两项都可以在本地算清，无需生成回答。频次不能直接说明下次选择。
+
+```bash
+python3 scripts/frequency.py demo --dir outputs/frequency-demo
+cat outputs/frequency-demo/frequency.md
+```
+
+按[指定范围统计和回查来源](references/frequency-alpha17.md)可核对每一项。旧 56 人的本地复核中，只取访谈摘录会漏掉 6 人的部分调查时点，1 人出现最多的标签集合会变化。这是对当前检索设置的事后检查。
 
 ## 实际访谈
 

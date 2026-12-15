@@ -1,8 +1,8 @@
 ---
 name: authentic-user-v2027
-description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、核对原话与推断，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
+description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、统计个人历史标签或指定词频次、核对原话与推断，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.16"
+  version: "2027.0.0-alpha.17"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -16,7 +16,9 @@ metadata:
 
 需要获准使用的用户 ID、访谈问题和本地档案目录。目录按 `--profiles-dir`、`AUTHENTIC_USER_PROFILES_DIR`、`~/.agents/v2027_profiles` 的顺序解析。缺关键信息才询问，不能换人、虚构档案或悄悄调用别的服务。没有真实数据可按 [README](README.md) 运行 `demo`，说明是演示。
 
-在 Skill 目录使用 Python 3.10+。每次单独创建私有访谈目录。下面的 `$D` 指同一个目录。
+在 Skill 目录使用 Python 3.10+。先区分计数和访谈。**问历史中出现了几次、哪些标签最多、某词在哪些记录出现**，先用[本地频次工具](references/frequency-alpha17.md)，指定一个行业和截止时间，按需指定起始时间和逐字检索词。只需统计时不发起模型请求。列出分母、所有并列项、无记录或未命中的区别。没指定词不能替原话排出完整主题榜。不要拿访谈摘录或 `T001` 冒充全量结果。
+
+需要解释原因或追问时，再单独创建私有访谈目录。不得把统计报告或上轮 AI 解释当作本人新原话。下面的 `$D` 指同一次访谈的目录。
 
 ```bash
 python3 scripts/authentic_user.py doctor
@@ -26,7 +28,7 @@ python3 scripts/interview.py start --dir "$D" --buyer-id USER_ID --question '下
 
 | 题目 | 选择范围 | 交付边界 |
 |---|---|---|
-| 过往经历、频次、是否投诉或获赔、其他事实 | `experience`，默认 | 只答所问。无证据时说明未知，不得据此否认发生 |
+| 过往经历、是否投诉或获赔、其他事实 | `experience`，默认 | 只答所问。只问投诉赔付和金额但无相应证据时，保留两个未知项，不附无关材料。区分退款和赔偿 |
 | 关键体验、原因、候选取舍 | `priority` | 区分本人和同行者。优先回答一个最有根据的具体要求，缺排序证据就明确未知 |
 | 明确要求预测下一次同业 NPS 或推荐类别 | `attitude` | 估计独立核源，脚本基线另列。没有依据则弃答 |
 
@@ -62,8 +64,10 @@ python3 scripts/interview.py verify --dir "$D"
 
 ## 研究验证与旧版兼容
 
+频次工具用旧 56 人本地复核过[计数与范围](references/frequency-alpha17.md)。同一时点同一项只计一次。检索到字面词不能证明本人立场、独立订单数或事件真实性。
+
 普通访谈无需运行批试。独立验证另读[本版操作指南](references/validation-alpha16.md)、[实验结果与边界](references/results-alpha16.md)和[套餐适配器](references/chatgpt-plan.md)。预先固定题目、数据切点、评审方法及失败分母，先完成生成、来源审核和来源盲评材料封存，再查看后续目标。每人两次不算两人。此前的标签输入只代表重建对照。v5 单记忆臂与计算基线比较，不能称作原版双臂复现。
 
 仅获本批资料范围明确授权且确认费用路径后才能发起可选外部批试。只用已确认的现有套餐，不读 API Key、不充值、不走付费回退，遇额度或传输错误即停。机器复核与独立人工评审分开记录。当前没有证据证明可替代真人访谈或稳定提高未见用户预测。
 
-兼容读取 alpha.1–alpha.15 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。
+兼容读取 alpha.1–alpha.16 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。

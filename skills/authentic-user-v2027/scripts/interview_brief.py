@@ -64,6 +64,13 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
              'limited_attitude':'资料有限，只能尝试有条件的解释。','individual_memory':'这些记录仍不足以代表完整经历。'}
     when = ('仅使用北京时间 '+plain(au.date_value(bundle['cutoff_exclusive']).isoformat(sep=' ').removesuffix('+08:00'))+' 之前的资料。') if bundle.get('cutoff_exclusive') else ''
     lines += ['', when+'选中 '+str(depth['survey_records'])+' 条调查记录和 '+str(depth['verbatim_records'])+' 条有效原话。'+limit[depth['level']]]
+    if bundle['skill_version']==au.VERSION:
+        available=bundle['selection']['visible_records_available']
+        if available>len(evidence):
+            lines += ['',f'本次仅选取 {len(evidence)}/{available} 条可用记录。不能用摘录计算全部历史频次。']
+        if (scope=='experience' and {'missing_complaint_compensation','missing_amount'}<=set(wire['unknowns'])
+                and (wire['facts'] or any(wire[group] for group in dp.GROUPS))):
+            lines += ['','下列记录仅供核对，不能据此认定投诉成功或收到赔付。']
     def cite(refs):
         selected.update(dict.fromkeys(refs))
         return ' 〔'+'、'.join(refs)+'〕' if refs else ''
