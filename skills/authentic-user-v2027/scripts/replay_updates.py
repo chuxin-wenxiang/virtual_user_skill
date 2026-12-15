@@ -79,13 +79,20 @@ def comparison(phases):
     return '\n'.join(lines) + '\n'
 
 
-def replay(directory):
+def replay(directory, *, current_report=False):
+    """Optionally exercise the current reader with the same synthetic wires and assessments."""
     jobs, saved = inputs()
     root = vw.new_dir(directory)
     scores, hotel = {}, {}
     counts = Counter()
+    citations = Counter()
     for rid, job in jobs.items():
         b = job['bundle']
+        if current_report:
+            # Only the embedded synthetic fixture is accepted here. Never modify a live trial.
+            b = dict(b,skill_version=au.VERSION)
+            b['bundle_sha256'] = au.bundle_digest(b)
+            au.validate_bundle(b)
         raw, review = saved[rid]['answer'], saved[rid]['review']
         d = root / rid
         interview.start(d, b, job['scope'])
@@ -98,6 +105,16 @@ def replay(directory):
         audit = interview.step(d, 'verify')
         vw.require(audit['status'] == 'verified', 'Synthetic review incomplete')
         final = au.read_object(d/'answer.final.json')['wire_answer']
+        if current_report:
+            links = au.read_object(d/'review-audit.json')['reviewed_sources']
+            citations['judgments'] += len(links)
+            for link in links:
+                clauses = link['clauses']
+                citations['clauses'] += len(clauses)
+                citations['candidate_only'] += len(link['candidate_only_refs'])
+                citations['split_citations'] += len({frozenset(c['source_refs']) for c in clauses}) > 1
+                citations['target_quote_used'] += job['ref'] in link['reviewed_refs']
+            citations['unknown_without_claims'] += job['phase']=='unknown' and not links
         scores[rid] = {'phase': job['phase'], 'case': job['case'],
                        'raw': uc.measure(job, raw), 'final': uc.measure(job, final),
                        'additional_check': extra_check(job, final)}
@@ -106,6 +123,9 @@ def replay(directory):
             hotel[job['phase']] = dict(job, id=rid, final=final)
     text = comparison(hotel)
     vw.require(EXAMPLE.read_bytes() == text.encode('utf-8'), 'Illustrated case differs from fixture')
+    if current_report:
+        text = ('> 本次用当前版本重新排版 alpha.16 的合成回答和审核记录。'
+                '没有重新生成回答。复算时在下方命令加上 `--current-report`。\n\n'+text)
     au.write_new(root/'change-demo.md', text)
     summary = {'synthetic': True, 'model_calls': 0, 'reports': len(scores),
                'fixture_version': uc.fp.CHALLENGE_VERSION, 'reader_version': au.VERSION,
@@ -114,6 +134,8 @@ def replay(directory):
                'posthoc_pass': sum(s['additional_check'] for s in scores.values()),
                'review_decisions': dict(counts), 'fixture_sha256': FIXTURE_DIGEST,
                'semantic_accuracy_certified': False}
+    if current_report:
+        summary.update(reused_synthetic_answers=True, current_report_citations=dict(citations))
     vw.save(root/'results.json', {'summary':summary, 'cases':scores})
     return summary
 
@@ -121,7 +143,10 @@ def replay(directory):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dir', type=Path, required=True)
+    parser.add_argument('--current-report', action='store_true',
+                        help='Run current report checks on saved synthetic responses only')
     try:
-        print(json.dumps(replay(parser.parse_args().dir),ensure_ascii=False))
+        args = parser.parse_args()
+        print(json.dumps(replay(args.dir,current_report=args.current_report),ensure_ascii=False))
     except (ValueError, TypeError, KeyError, OSError, AttributeError, IndexError, dp.ProtocolError) as exc:
         parser.error(str(exc) if isinstance(exc,au.InputError) else 'Check the package and use a new output path')

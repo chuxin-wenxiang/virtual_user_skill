@@ -8,8 +8,9 @@ import re
 
 import authentic_user as au
 import decision_protocol as dp
-import decision_review as dr
+import clause_review as cr
 import focus_prompt as fp
+import interview_sources as sources
 import plan_review as pr
 import source_registry as sr
 from validation_workflow import require
@@ -26,14 +27,11 @@ def audited(bundle, original, review, final, scope=None):
     scoped, withheld = (fp.enforce(original,scope,bundle['capability']['level']) if scope else (original,[]))
     checked, log = pr.precheck_bundle(bundle, scoped)
     require(checked['protocol_version']==5,'Only decision-bound-v5 is supported')
-    evidence=bundle['evidence']
-    errors, policy, decisions = [], [], []
-    wire = dr.apply(evidence, checked['wire_answer'], review, errors, policy,
-                    bundle['capability']['level'], bundle.get('industry_filter'), decisions)
+    wire, trace = sources.assess(bundle,checked['wire_answer'],review)
     result = au.render_bound_answer(bundle, {'bundle_sha256':bundle['bundle_sha256'],
         'answer_mode':original['answer_mode'],'wire_answer':wire})
     require(au.canonical(final)==au.canonical(result),'Supplied final answer differs from source review')
-    return result, log['precheck'] | {'withheld':withheld}, dr.decision_counts(decisions)
+    return result, log['precheck'] | {'withheld':withheld,'trace':trace}, trace['review_decision_counts']
 
 
 def follow_up(scope, wire, depth):
@@ -64,7 +62,7 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
              'limited_attitude':'资料有限，只能尝试有条件的解释。','individual_memory':'这些记录仍不足以代表完整经历。'}
     when = ('仅使用北京时间 '+plain(au.date_value(bundle['cutoff_exclusive']).isoformat(sep=' ').removesuffix('+08:00'))+' 之前的资料。') if bundle.get('cutoff_exclusive') else ''
     lines += ['', when+'选中 '+str(depth['survey_records'])+' 条调查记录和 '+str(depth['verbatim_records'])+' 条有效原话。'+limit[depth['level']]]
-    if bundle['skill_version']==au.VERSION:
+    if bundle['skill_version'] in (au.VERSION, fp.WINDOW_VERSION):
         available=bundle['selection']['visible_records_available']
         if available>len(evidence):
             lines += ['',f'本次仅选取 {len(evidence)}/{available} 条可用记录。不能用摘录计算全部历史频次。']
@@ -79,13 +77,27 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
             lines.extend(['','## '+title,'',*['- '+s for s in entries]])
     atoms=dp.units(evidence,wire,bundle['capability']['level'],bundle.get('industry_filter'))
     confidence={'low':'低','medium':'中'}
+    links=pre['trace'].get('reviewed_sources')
+    by_path={tuple(link['delivered_path']):link for link in links or []}
+    def statement(atom):
+        suffix='（置信度'+confidence[atom['confidence']]+'）'
+        if links is None:
+            return plain(atom['text'])+suffix+cite([k['ref'] for k in atom['anchors']])
+        link=by_path[tuple(atom['path'])]
+        clauses=link['clauses']
+        if all(set(c['source_refs'])==set(link['reviewed_refs']) for c in clauses):
+            return plain(atom['text'])+suffix+cite(link['reviewed_refs'])
+        # A single trailing reference list could suggest that every field supports every clause.
+        parts=[]
+        for part,c in zip(cr.clauses(atom['text']),clauses,strict=True):
+            span=part.rstrip('，；。、！？\n')
+            parts.append(plain(span)+cite(c['source_refs']).lstrip()+plain(part[len(span):]))
+        return ''.join(parts)+suffix
     for kind,title in (('topic_hypothesis','可能的关注点 · AI 推断'),('conditional_forecast','条件反应 · AI 推断'),
                        ('source_summary','对历史记录的概括')):
-        section(title,[plain(a['text'])+'（置信度'+confidence[a['confidence']]+'）'+cite([k['ref'] for k in a['anchors']])
-                       for a in atoms if a['kind']==kind])
+        section(title,[statement(a) for a in atoms if a['kind']==kind])
     if include_attitude:
-        estimates=[plain(a['text'])+'（置信度'+confidence[a['confidence']]+'）'+cite([k['ref'] for k in a['anchors']])
-                   for a in atoms if a['kind']=='attitude_estimate']
+        estimates=[statement(a) for a in atoms if a['kind']=='attitude_estimate']
         section('下次同业评分估计 · 未校准',estimates or ['AI 未给出可交付的类别。'])
         values=[]
         for label, card in (('沿用最近一次',rendered['baseline']),('采用历史众数',rendered['history_mode'])):
@@ -105,6 +117,11 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
     subject=scope or ('attitude' if include_attitude else
                       'priority' if 'no_clear_priority' in wire['unknowns'] else 'experience')
     section('建议向本人追问',[follow_up(subject,wire,depth['level'])])
+    if links and subject=='priority':
+        hints=sources.probes(links,book,rows)
+        if hints:
+            lines.extend(['','## 给访谈员的核实提示','','先听本人自由回忆，再按需核对原话。不要先读出 AI 推断。',''])
+            lines.extend('- '+hint for hint in hints)
     selected.update(dict.fromkeys(wire['facts']))
     fields=[]
     for ref in sorted(selected):
@@ -121,7 +138,15 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
         when=plain(au.date_value(row['date']).isoformat(sep=' ').removesuffix('+08:00'))
         fields.append('**'+ref+'**　'+row['id']+' · '+when+' · '+au.INDUSTRIES[row['industry']]+
                       ' · '+source+'　'+value)
-    section('历史证据',fields)
+    if fields and links is not None:
+        lines.extend(['','## 历史证据',''])
+        if links:
+            lines.extend(['判断旁的编号只列审核实际引用的字段。同一句内依据不同的部分分别标注。',''])
+        if wire['facts']:
+            lines.extend(['单独列示的记录字段或统计为〔'+'、'.join(wire['facts'])+'〕。它们不自动支持上面的推断。',''])
+        lines.extend('- '+s for s in fields)
+    else:
+        section('历史证据',fields)
     if fields:
         lines.extend(['','记录时间按北京时间显示。不同记录即使时间相同，也不能据此认定来自同一次经历。'])
     audit=['预检隔离 '+str(len(pre['component_errors']))+' 条判断和 '+str(len(pre['fact_errors']))+' 个事实字段',
@@ -130,6 +155,13 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
            '待复核 '+str(counts['review_pending'])+' 条']
     if pre['withheld']:
         audit.insert(0,'隔离 '+str(len(pre['withheld']))+' 个题外字段或代码')
+    if links is not None:
+        extras=sum(len(link['candidate_only_refs']) for link in links)
+        if extras:
+            audit.append('保留判断中有 '+str(extras)+' 处候选引用未被对应审核使用，已从该判断的标注中移除')
+        gaps=sum(e.get('stage')=='reviewed_refs' for e in pre['trace']['review_contract_errors'])
+        if gaps:
+            audit.append('其中 '+str(gaps)+' 条待复核判断的实际引用未满足字段要求')
     lines.extend(['','---','', '审核记录　'+'，'.join(audit)+'。以上处理数量不能证明判断正确。'])
     if counts['review_pending']:
         lines.extend(['','**审核尚未完成，待复核部分已隔离。**'])

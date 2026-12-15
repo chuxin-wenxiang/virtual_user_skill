@@ -14,10 +14,10 @@ from pathlib import Path
 import re
 import sys
 
-VERSION = "2027.0.0-alpha.17"
-SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", VERSION}
-DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", VERSION}
-CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", VERSION}
+VERSION = "2027.0.0-alpha.18"
+SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", VERSION}
+DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", VERSION}
+CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", VERSION}
 LOCAL_TZ = timezone(timedelta(hours=8))
 INDUSTRIES = {
     "airplane": "国内机票", "domestic_hotel": "国内酒店",
@@ -351,7 +351,7 @@ def validate_bundle(bundle):
             raise InputError("Evidence violates industry filter")
     if evidence != sorted(evidence, key=lambda row: (date_value(row["date"]), row["kind"], row["source_record_sha256"])):
         raise InputError("Evidence must be ordered chronologically")
-    capability, summary = summarize(evidence, bundle["skill_version"] in ("2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", VERSION), resolve_score_ties=bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS)
+    capability, summary = summarize(evidence, bundle["skill_version"] in ("2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", VERSION), resolve_score_ties=bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS)
     if capability != bundle["capability"] or summary != bundle.get("derived_summary"):
         raise InputError("Derived fields do not match selected evidence")
     if bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS:

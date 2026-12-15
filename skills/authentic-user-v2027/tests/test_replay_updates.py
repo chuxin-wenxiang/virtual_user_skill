@@ -34,6 +34,37 @@ class PublicReplay(unittest.TestCase):
         with self.assertRaises(replay.au.InputError):
             replay.replay(self.directory)
 
+    def test_current_report_reuses_only_frozen_synthetic_answers(self):
+        with patch('socket.socket',side_effect=AssertionError('no network')), \
+             patch('authentic_user.resolve_root',side_effect=AssertionError('no private profiles')):
+            result=replay.replay(self.directory,current_report=True)
+        self.assertEqual(result['model_calls'],0)
+        self.assertEqual(result['final_pass'],16)
+        self.assertEqual(result['current_report_citations'],
+                         dict(judgments=24,clauses=48,candidate_only=1,split_citations=2,
+                              target_quote_used=24,unknown_without_claims=4))
+        jobs,saved = replay.inputs()
+        for rid,job in jobs.items():
+            d = self.directory/rid
+            read = replay.au.read_object
+            self.assertEqual(read(d/'evidence.json')['evidence'],job['bundle']['evidence'])
+            self.assertEqual(read(d/'answer.json')['wire_answer'],saved[rid]['answer'])
+            self.assertEqual(read(d/'review.json'),saved[rid]['review'])
+            self.assertEqual(read(d/'evidence.json')['skill_version'],replay.au.VERSION)
+            body=(d/'interview.md').read_text()
+            self.assertNotIn('HIDDEN_FUTURE_SYNTHETIC',body)
+            if job['phase']=='unknown':
+                self.assertNotIn('核实提示',body)
+                self.assertNotIn('历史证据',body)
+            else:
+                hint=body.split('给访谈员的核实提示')[1].split('## 历史证据')[0]
+                self.assertIn(job['ref'],hint)
+        example=(self.directory/'A012/interview.md').read_text()
+        first,history=example.split('## 对历史记录的概括')
+        self.assertNotIn('F012',first)
+        self.assertIn('2024年8月〔F012〕，本人',history)
+        self.assertIn('异地还车〔F010〕。',history)
+
     def test_reject_modified_review_before_writing(self):
         saved = replay.au.read_object(replay.FIXTURE)
         saved['cases']['A001']['review']['items'].append({})

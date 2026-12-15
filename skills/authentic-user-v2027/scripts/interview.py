@@ -9,6 +9,7 @@ import decision_protocol as dp
 import decision_review as dr
 import focus_prompt as fp
 import interview_brief as ib
+import interview_sources as sources
 import plan_review as pr
 import validation_workflow as vw
 
@@ -81,16 +82,20 @@ def candidate(bundle,scope,original):
     audit['original_wire_sha256']=vw.digest(original['wire_answer'])
     task=dr.outbound_task(bundle['evidence'],payload,bundle['capability']['level'],bundle.get('industry_filter'))
     task['question']=bundle['question']
-    prompt=(dr.INSTRUCTIONS+'\n审核结构\n'+json.dumps(dr.schema(),ensure_ascii=False)
+    policy=dr.INSTRUCTIONS
+    if bundle['skill_version']==au.VERSION:
+        policy+=('\n报告会按分句标注 source_refs。只列该分句实际用到的字段，别逐句照抄候选清单。'
+                 '日期可单列在时间分句，不能单独支持经历或偏好。'
+                 '声称本人仍会推荐或继续给出某类评分时，在说到延续的分句本身引用匹配的同业评分。'
+                 '不确定是谁的经历、谁的要求或适用时间时，按本分句的实际问题标出，不替候选改写。')
+    prompt=(policy+'\n审核结构\n'+json.dumps(dr.schema(),ensure_ascii=False)
             +'\n审核任务\n'+json.dumps(task,ensure_ascii=False))
     audit['review_prompt_sha256']=vw.text_digest(prompt)
     return {'answer.checked.json':checked,'precheck.json':audit,'review-prompt.txt':prompt}
 
 
 def delivered(bundle,scope,original,checked,review):
-    errors,policy,decisions=[],[],[]
-    wire=dr.apply(bundle['evidence'],checked['wire_answer'],review,errors,policy,
-                  bundle['capability']['level'],bundle.get('industry_filter'),decisions)
+    wire, trace = sources.assess(bundle,checked['wire_answer'],review)
     bound={'bundle_sha256':bundle['bundle_sha256'],'answer_mode':original['answer_mode'],'wire_answer':wire}
     final=au.render_bound_answer(bundle,bound)
     vw.require(au.check_answer(bundle,final)['ok'],'Final mechanical checks failed')
@@ -98,8 +103,8 @@ def delivered(bundle,scope,original,checked,review):
     audit={'scope':scope,'bundle_sha256':bundle['bundle_sha256'],'original_answer_sha256':vw.digest(original),
            'review_sha256':vw.digest(review),'checked_answer_sha256':vw.digest(checked),
            'final_answer_sha256':vw.digest(final),'brief_sha256':vw.text_digest(body),
-           'review_protocol':dr.NAME,'review_contract_errors':errors,'policy_withdrawals':policy,
-           'component_decisions':decisions,'review_decision_counts':counts,'all_reviews_valid':not errors}
+           **trace}
+    vw.require(counts==trace['review_decision_counts'],'Review counts differ between audit and brief')
     return {'answer.final.json':final,'review-audit.json':audit,'interview.md':body}
 
 

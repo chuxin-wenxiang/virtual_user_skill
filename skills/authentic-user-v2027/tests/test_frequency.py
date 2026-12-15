@@ -33,6 +33,21 @@ def counts(a, terms=(), **kwargs):
 
 
 class Counts(unittest.TestCase):
+    def test_previous_format_is_recomputed_with_only_its_version_preserved(self):
+        with TemporaryDirectory() as tmp:
+            dest=Path(tmp)/'old'
+            params=(dest,ROOT/'examples/profiles','demo-rich','domestic_hotel','2026-01-01')
+            with patch.object(au,'VERSION','2027.0.0-alpha.17'):
+                fr.run('count',*params,terms=['退改'])
+            self.assertEqual(fr.run('verify',*params,terms=['退改'])['status'],'verified')
+            self.assertEqual(fr.run('lookup',*params,ref='V0001',terms=['退改'])['status'],'verified')
+            file=dest/'counts.json'
+            data=au.read_object(file)
+            data['survey_tags']['timestamps']+=1
+            file.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+            with self.assertRaises(au.InputError):
+                fr.run('verify',*params,terms=['退改'])
+
     def test_exclusive_end_inclusive_start_and_normalized_time(self):
         a=profile([survey('2024-12-31',['old']),survey('2024-12-31T16:00:00Z',['ok']),
                    survey('2025-12-31T15:59:59Z',['ok']),survey('2025-12-31T16:00:00Z',['future']),

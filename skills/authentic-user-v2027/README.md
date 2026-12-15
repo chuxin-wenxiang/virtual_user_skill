@@ -1,6 +1,6 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.17` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.18` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
 
 **先看一份[合成访谈](examples/interview-demo.md)**。用户谈到退改条件和付款总价，材料能支持两个关注点，但不足以判定谁排第一。脚本按引用提取历史原话，报告清楚区分当时说过的内容、AI 这次的推断、未知和建议追问。
 
@@ -19,13 +19,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.17) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.18) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.17.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.18.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.17.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.18.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
@@ -45,6 +45,17 @@ cat outputs/first-demo/interview.md
 python3 scripts/replay_updates.py --dir outputs/changes
 cat outputs/changes/change-demo.md
 ```
+
+## 核对一句话到底用了哪些来源
+
+新报告将日期、原话和评分标在各自支持的分句旁。问个人选择时，先请本人自由回忆，再看访谈员提示里的原话编号。下面的[租车例子](references/citations-alpha18.md)显示怎样保留一条记录的日期，同时避免拿日期支撑未来选择。
+
+```bash
+python3 scripts/replay_updates.py --current-report --dir outputs/citation-demo
+cat outputs/citation-demo/A012/interview.md
+```
+
+旧 8 人保留的 103 条判断里，42 条的不同分句用到了不同字段。新报告保留这些区别。阅读 `interview.md`，本地回查用 `review-audit.json` 的 `reviewed_sources`。底层 `answer.final.json` 保留原组件的完整选择，可能含审核未采用的候选字段。
 
 ## 先查历史里出现过几次
 

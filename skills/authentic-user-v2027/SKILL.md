@@ -2,7 +2,7 @@
 name: authentic-user-v2027
 description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、统计个人历史标签或指定词频次、核对原话与推断，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.17"
+  version: "2027.0.0-alpha.18"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -58,6 +58,8 @@ python3 scripts/interview.py verify --dir "$D"
 ## 给研究员的交付
 
 - 主阅读件是 `interview.md`。明确这是 AI 模拟，将历史证据、当前解释、条件反应、未知和建议追问分开。保留能追溯的 F/T 编号。不要把待核实的追问写成用户的决定。若只剩历史摘要，明确当前个人偏好尚未确认。
+- 按[逐句核源与追问](references/citations-alpha18.md)交付。只使用各分句审核实际采用的字段。同一条判断里的不同分句可以依据不同。`review-audit.json` 的 `reviewed_sources` 记录交付位置和逐句引用。`candidate_only_refs` 只供审计。不能把底层 `answer.final.json` 的所有候选编号直接当作审核依据。
+- 先让本人自由回忆。`priority` 的核实提示供访谈员按需回看该条原话，询问当时是谁的需求和今天是否有变化。不要先读出模拟答案，不要借其他条目的原话引导回答。
 - 态度题额外列 AI 类别估计及最近值、历史众数两个未校准的脚本对照。保留弃答。不得把脚本结果、精确引用或格式通过率当作模型预测优势。
 - `precheck.json`、`review-audit.json`、`answer.final.json` 用于本地审计。前两种题的底层 v5 记录仍可含脚本对照，仅供诊断。按原组件区分预检、语义撤回、边界规则撤下和待复核。`pending` 退出 2，交付时说明未完成部分已隔离。其他错误停止，检查输入，禁止覆盖原件。`verify` 重算文件一致性，不能证明语义或评审独立性。
 - 原话可能包含个人线索，沟通前只保留必要信息。真实用户 ID、私有索引、未经授权的原话和中间文件留在私有目录。
@@ -70,4 +72,4 @@ python3 scripts/interview.py verify --dir "$D"
 
 仅获本批资料范围明确授权且确认费用路径后才能发起可选外部批试。只用已确认的现有套餐，不读 API Key、不充值、不走付费回退，遇额度或传输错误即停。机器复核与独立人工评审分开记录。当前没有证据证明可替代真人访谈或稳定提高未见用户预测。
 
-兼容读取 alpha.1–alpha.16 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。
+兼容读取 alpha.1–alpha.17 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。

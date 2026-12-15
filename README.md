@@ -2,7 +2,7 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.17](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.17) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.18](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.18) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
 
@@ -12,7 +12,10 @@ Try the offline synthetic demo from the repository root with Python 3.10 or newe
 cd skills/authentic-user-v2027
 python3 scripts/interview.py demo --dir outputs/first-demo
 python3 scripts/frequency.py demo --dir outputs/frequency-demo
+python3 scripts/replay_updates.py --current-report --dir outputs/citation-demo
 ```
+
+For [clause-level citations and interview prompts](skills/authentic-user-v2027/references/citations-alpha18.md), open `outputs/citation-demo/A012/interview.md`. The rental example shows how a date supports a time reference while a past quote informs a tentative preference. The audit separates unused selections from the fields cited during review.
 
 For historical counts, [see a synthetic example](skills/authentic-user-v2027/examples/frequency-demo.md). The [counting method and checks](skills/authentic-user-v2027/references/frequency-alpha17.md) distinguish survey tags from literal mentions in feedback. Both use the complete eligible time window and run locally without model calls.
 
