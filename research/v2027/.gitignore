@@ -1,0 +1,14 @@
+# Local trial inputs, reviewer materials and scores never belong in the repository.
+*/
+*.json
+*.jsonl
+*.csv
+*.tsv
+*.log
+*.txt
+*.zip
+*.key
+*.pem
+*.private.*
+review-*.html
+.env*

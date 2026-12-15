@@ -20,6 +20,8 @@ To see how a change in the speaker affects a recommendation, [compare the two ho
 
 Historical quotes helped distinguish paired feedback in a local retrieval test. We have **no reliable evidence of better individual prediction or independently verified simulation accuracy**. A local 737-user test of statistical models and a retrospective review of older generated answers found no clear predictive advantage. The latest synthetic checks exercise attribution and updates when a speaker changes their stated preference. See the [previous completed eight-user trial](skills/authentic-user-v2027/references/pilot-20261031-decision.md) and the [open-source review](docs/v2027-open-source-review-20261031.md).
 
+For an offline evaluation of generated reasons, see the [matched-feedback review kit](research/v2027/README.md) and [retrospective findings](research/v2027/findings.md). These research tools are separate from the installable Skill. Independent human ratings are pending.
+
 ## Earlier implementation
 
 > **AI virtual users powered by 54k+ real, anonymized user-research scenarios.**
