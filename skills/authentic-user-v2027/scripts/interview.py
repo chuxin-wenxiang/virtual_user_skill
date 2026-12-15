@@ -83,7 +83,7 @@ def candidate(bundle,scope,original):
     task=dr.outbound_task(bundle['evidence'],payload,bundle['capability']['level'],bundle.get('industry_filter'))
     task['question']=bundle['question']
     policy=dr.INSTRUCTIONS
-    if bundle['skill_version']==au.VERSION:
+    if bundle['skill_version'] in fp.CITATION_VERSIONS:
         policy+=('\n报告会按分句标注 source_refs。只列该分句实际用到的字段，别逐句照抄候选清单。'
                  '日期可单列在时间分句，不能单独支持经历或偏好。'
                  '声称本人仍会推荐或继续给出某类评分时，在说到延续的分句本身引用匹配的同业评分。'

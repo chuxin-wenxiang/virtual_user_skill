@@ -2,7 +2,7 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.18](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.18) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.19](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.19) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
 
@@ -13,7 +13,10 @@ cd skills/authentic-user-v2027
 python3 scripts/interview.py demo --dir outputs/first-demo
 python3 scripts/frequency.py demo --dir outputs/frequency-demo
 python3 scripts/replay_updates.py --current-report --dir outputs/citation-demo
+python3 scripts/interview_repeat.py demo --dir outputs/repeat-demo
 ```
+
+The [two-interview comparison](skills/authentic-user-v2027/examples/repeat-demo.md) shows where the same person’s simulated answers draw on different quotes. [Check a repeat locally](skills/authentic-user-v2027/references/repeat-alpha19.md) to see whether the first candidate survived review and whether the wording or sources changed. The tool does not certify semantic agreement or request another generation.
 
 For [clause-level citations and interview prompts](skills/authentic-user-v2027/references/citations-alpha18.md), open `outputs/citation-demo/A012/interview.md`. The rental example shows how a date supports a time reference while a past quote informs a tentative preference. The audit separates unused selections from the fields cited during review.
 

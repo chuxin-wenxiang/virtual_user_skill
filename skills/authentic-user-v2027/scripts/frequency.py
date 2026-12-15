@@ -206,9 +206,10 @@ def run(action, directory, profiles, buyer_id, industry, cutoff, since=None, ter
     if action != 'count':
         counts = dest/'counts.json'
         require(counts.is_file() and not counts.is_symlink(), 'Missing or linked counts')
-        # alpha.17 uses the identical counting algorithm and byte layout. Recompute everything.
-        if au.read_object(counts).get('skill_version') == '2027.0.0-alpha.17':
-            report['skill_version'] = '2027.0.0-alpha.17'
+        # These releases use the same counting algorithm and byte layout. Recompute everything.
+        old_version = au.read_object(counts).get('skill_version')
+        if old_version in ('2027.0.0-alpha.17','2027.0.0-alpha.18'):
+            report['skill_version'] = old_version
     artifact = files(report, ledger)
     binding=dest/'subject-check.json'
     if action=='count':

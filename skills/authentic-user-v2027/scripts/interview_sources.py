@@ -7,6 +7,7 @@ import authentic_user as au
 import clause_review as cr
 import decision_protocol as dp
 import decision_review as dr
+import focus_prompt as fp
 import source_registry as sr
 from validation_workflow import require
 
@@ -60,7 +61,7 @@ def assess(bundle, checked, review):
     wire = dr.apply(evidence, checked, review, errors, policy, level, industry, decisions)
     audit = {'review_protocol':dr.NAME, 'review_contract_errors':errors,
              'policy_withdrawals':policy, 'component_decisions':decisions}
-    if bundle['skill_version'] == au.VERSION:
+    if bundle['skill_version'] in fp.CITATION_VERSIONS:
         atoms = dp.units(evidence, checked, level, industry)
         items = {item['atom_index']:item['clauses'] for item in review['items']}
         links = []

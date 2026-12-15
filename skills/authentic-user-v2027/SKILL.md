@@ -1,8 +1,8 @@
 ---
 name: authentic-user-v2027
-description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、统计个人历史标签或指定词频次、核对原话与推断，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
+description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、统计个人历史标签或指定词频次、核对原话与推断、比较同一人重复回答的差异，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.18"
+  version: "2027.0.0-alpha.19"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -64,6 +64,12 @@ python3 scripts/interview.py verify --dir "$D"
 - `precheck.json`、`review-audit.json`、`answer.final.json` 用于本地审计。前两种题的底层 v5 记录仍可含脚本对照，仅供诊断。按原组件区分预检、语义撤回、边界规则撤下和待复核。`pending` 退出 2，交付时说明未完成部分已隔离。其他错误停止，检查输入，禁止覆盖原件。`verify` 重算文件一致性，不能证明语义或评审独立性。
 - 原话可能包含个人线索，沟通前只保留必要信息。真实用户 ID、私有索引、未经授权的原话和中间文件留在私有目录。
 
+## 同题复问
+
+需要比较两轮时，按[同题复问指南](references/repeat-alpha19.md)执行 `python3 scripts/interview_repeat.py compare --first "$A" --second "$B" --dir "$D"`，再以相同参数执行 `verify`。两轮分别核验，要求相同的题型、证据包、用户、版本和时间边界。先看原首条是否被撤回或递补，再核对实际原话与措辞。只有一轮、有新证据、原件疑似复制或两轮都弃答时，不宣称立场稳定。保留分歧并提出核实问题。
+
+只在用户明确要求复问或已有研究设计需要时准备第二轮。`prepare` 生成相同题目和材料的空模板，宿主另行回答和核源会消耗用量。不要把上一轮的模拟或审核结论交给下一轮生成，不能把两次模拟当作两名用户。
+
 ## 研究验证与旧版兼容
 
 频次工具用旧 56 人本地复核过[计数与范围](references/frequency-alpha17.md)。同一时点同一项只计一次。检索到字面词不能证明本人立场、独立订单数或事件真实性。
@@ -72,4 +78,4 @@ python3 scripts/interview.py verify --dir "$D"
 
 仅获本批资料范围明确授权且确认费用路径后才能发起可选外部批试。只用已确认的现有套餐，不读 API Key、不充值、不走付费回退，遇额度或传输错误即停。机器复核与独立人工评审分开记录。当前没有证据证明可替代真人访谈或稳定提高未见用户预测。
 
-兼容读取 alpha.1–alpha.17 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。
+兼容读取 alpha.1–alpha.18 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。

@@ -13,7 +13,9 @@ from validation_workflow import require
 # The sealed synthetic sets include the original Skill version in their input hash.
 CHALLENGE_VERSION = '2027.0.0-alpha.16'
 WINDOW_VERSION = '2027.0.0-alpha.17'
-GUIDED_VERSIONS = {au.VERSION, WINDOW_VERSION, CHALLENGE_VERSION}
+CITATION_VERSIONS = {au.VERSION, '2027.0.0-alpha.18'}
+WINDOW_VERSIONS = CITATION_VERSIONS | {WINDOW_VERSION}
+GUIDED_VERSIONS = WINDOW_VERSIONS | {CHALLENGE_VERSION}
 
 
 def synthetic_bundle(root, subject, question, *, cutoff, industry):
@@ -82,7 +84,7 @@ hypotheses 至多两条独立的低置信解释。reactions 只在问题有关�
 def guided(bundle, scope):
     """Host entry point. Keep scoped() for replay of the earlier speaker-swap test."""
     content = scoped(bundle,scope)
-    if scope=='experience' and bundle['skill_version'] in (au.VERSION, WINDOW_VERSION):
+    if scope=='experience' and bundle['skill_version'] in WINDOW_VERSIONS:
         content = ('只问投诉、赔付及金额，又没有相关证据时，unknowns 同时列 '
                    'missing_complaint_compensation 和 missing_amount，其他数组留空，prediction 为 null。'
                    '有部分线索时只列直接相关字段并分别保留缺口。退款不能证明得到赔偿。'
