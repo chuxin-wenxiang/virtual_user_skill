@@ -167,3 +167,41 @@ def duplicate_history(row):
 
 def same_target(a, b):
     return normalized(a["target"]) == normalized(b["target"])
+
+
+def repeated_choices(blocks):
+    """Each matched pair has two subjects, each with two own/other/undecided outcomes."""
+    require(blocks, "A matched pair is required")
+    counts = Counter(dict.fromkeys(("both_own","both_other","changed","unresolved"),0))
+    own_per_pair = []
+    same_target_pairs = 0
+    for block in blocks:
+        require(len(block)==2, "A pair needs two people")
+        categories = []
+        for repeats in block:
+            require(len(repeats)==2 and all(v in ("own","other","unresolved") for v in repeats),
+                    "Two repeat outcomes are required")
+            a,b = repeats
+            category = ("unresolved" if "unresolved" in repeats else "changed" if a!=b
+                        else "both_own" if a=="own" else "both_other")
+            categories.append(category)
+            counts[category] += 1
+        own_per_pair.append(categories.count("both_own")/2)
+        # One person's own feedback is the other person's foil.
+        same_target_pairs += set(categories)=={"both_own","both_other"}
+    people = 2*len(blocks)
+    return {"people":people, "counts":dict(counts), "both_own_fraction":counts["both_own"]/people,
+            "same_explicit_choice_fraction":(counts["both_own"]+counts["both_other"])/people,
+            "pairs_all_four_own":own_per_pair.count(1.0),
+            "pairs_all_four_same_target":same_target_pairs}, own_per_pair
+
+
+def paired_repeats(memory, labels):
+    """Keep missing, invalid or tied answers in the same per-person denominator."""
+    require(len(memory)==len(labels), "Unequal numbers of pairs")
+    first, x = repeated_choices(memory)
+    second, y = repeated_choices(labels)
+    delta = [a-b for a,b in zip(x,y,strict=True)]
+    return {"pairs":len(delta),"memory":first,"labels":second,
+            "both_own_difference":sum(delta)/len(delta),
+            "pair_wins_ties_losses":[sum(d>0 for d in delta),delta.count(0),sum(d<0 for d in delta)]},delta

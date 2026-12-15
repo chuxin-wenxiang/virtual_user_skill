@@ -218,6 +218,86 @@ class Materials(unittest.TestCase):
         self.assertEqual(dis.preference(.3,.4),0)
         self.assertTrue(data.same_target({"target":"x y"},{"target":"x\ny"}))
 
+    def test_two_repeats_need_an_explicit_choice_and_both_can_point_elsewhere(self):
+        groups = [[["own","own"],["other","other"]],
+                  [["other","own"],["own","unresolved"]]]
+        stats, values = data.repeated_choices(groups)
+        self.assertEqual(stats["counts"],dict(both_own=1,both_other=1,changed=1,unresolved=1))
+        self.assertEqual(stats["both_own_fraction"],.25)
+        self.assertEqual(stats["same_explicit_choice_fraction"],.5)
+        self.assertEqual(stats["pairs_all_four_same_target"],1)
+        self.assertEqual(stats["pairs_all_four_own"],0)
+        self.assertEqual(values,[.5,0])
+        other = [[["own","own"],["own","own"]],[["unresolved"]*2,["other"]*2]]
+        summary,deltas = data.paired_repeats(groups,other)
+        self.assertEqual(summary["labels"]["pairs_all_four_own"],1)
+        self.assertEqual(summary["pair_wins_ties_losses"],[0,1,1])
+        self.assertEqual(deltas,[-.5,0])
+        self.assertEqual(summary["both_own_difference"],-.25)
+
+    def test_swapping_targets_accounts_for_a_shared_favorite(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("optional offline NumPy analysis")
+        rows,_ = bc.sample()
+        vec = {"same":np.array([1.,0.]), "partial":np.array([.8,.6])}
+        for i,r in enumerate(rows):
+            vec[r["target"]] = np.eye(2)[i]
+            r["tags"],r["quotes"] = ["same"],[r["target"]]
+            for arm in data.ARMS:
+                for answer in r["arms"][arm]:
+                    answer["reasons"] = ["partial" if i and arm==data.ARMS[0] else "same"]
+        # Every explanation is closer to target 0. Only one condition distinguishes the two.
+        blocks = [tuple(rows)]
+        actual = dis.swap_score(blocks,vec)
+        self.assertEqual(actual["memory"]["both_own"],1)
+        self.assertEqual(actual["labels"]["unresolved"],1)
+        history = dis.swap_score(blocks,vec,"history")
+        self.assertEqual(history["average"]["difference"],.5)
+        self.assertNotIn("both_own",history)
+        with self.assertRaises(au.InputError):
+            dis.swap_score(blocks,vec,"history",True)
+        rows[1]["arms"][data.ARMS[0]][1]["strict"] = False
+        strict = dis.swap_score(blocks,vec,"strict")
+        self.assertEqual(strict["memory"]["unresolved"],1)
+        self.assertEqual(strict["memory"]["mean_score"],.75)
+        rows[0]["arms"][data.ARMS[0]][0]["reasons"] = []
+        self.assertEqual(dis.swap_score(blocks,vec,"strict")["memory"]["tied_or_missing"],2)
+        self.assertEqual(dis.swap_score(blocks,vec,"strict",True)["memory"]["tied_or_missing"],1)
+        rows[1]["target"]=rows[0]["target"]
+        self.assertEqual(dis.swap_score(blocks,vec)["memory"]["mean_score"],.5)
+
+    def test_repeat_grid_rejects_missing_and_unknown_outcomes(self):
+        for blocks in ([],[[["own"]*2]],[[["own"],["other"]*2]],
+                       [[["own","a"],["other"]*2]],[[["other"]*2,["own",None]]]):
+            with self.assertRaises(au.InputError):
+                data.repeated_choices(blocks)
+        with self.assertRaises(au.InputError):
+            data.paired_repeats([],[[["own"]*2,["other"]*2]])
+
+    def test_rating_repeats_use_own_side_not_displayed_letter(self):
+        mine = {k:x["correct"] for k,x in self.key["links"].items()}
+        full = bc.evaluate(self.key,mine)["repeated_choices"]
+        self.assertEqual(full["memory"]["pairs_all_four_own"],2)
+        self.assertEqual(full["labels"]["pairs_all_four_own"],2)
+        strict = bc.evaluate(self.key,mine,True)["repeated_choices"]
+        self.assertEqual(strict["memory"]["counts"]["unresolved"],2)
+        self.assertEqual(strict["both_own_difference"],-.5)
+        for k,x in self.key["links"].items():
+            if x["arm"]==data.ARMS[1]:
+                mine[k] = "both" if x["repeat"] else x["correct"]
+        label = bc.evaluate(self.key,mine)["repeated_choices"]["labels"]
+        self.assertEqual(label["counts"]["unresolved"],4)
+        self.assertEqual(label["same_explicit_choice_fraction"],0)
+
+    def test_repeat_scoring_detects_duplicate_slots(self):
+        key = copy.deepcopy(self.key)
+        identity = next(iter(key["links"].values()))
+        identity["repeat"] = 1-identity["repeat"]
+        with self.assertRaises(au.InputError):
+            bc.evaluate(key,{k:x["correct"] for k,x in key["links"].items()})
+
     def test_local_vector_and_bootstrap_invariants(self):
         try:
             import numpy as np
@@ -235,6 +315,33 @@ class Materials(unittest.TestCase):
         self.assertEqual(out["panels"]["history_only"]["difference"],.5)
         self.assertIsNone(out["panels"]["no_repeated_target"])
         self.assertEqual(out["rematched_range"],[1,1])
+        repeat=out["repeated_choices"]
+        self.assertEqual(repeat["first"]["memory"]["pairs_all_four_own"],1)
+        self.assertEqual(repeat["first"]["labels"]["counts"]["both_other"],2)
+        self.assertEqual(repeat["first"]["ci95"],[1,1])
+        self.assertEqual(repeat["rematched_range"],[1,1])
+        self.assertIsNone(repeat["no_repeated_target"])
+
+    def test_vector_outcomes_include_ties_abstentions_and_strict_failures(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("optional offline NumPy analysis")
+        rows,_=bc.sample()
+        vec={}
+        for i,row in enumerate(rows):
+            row["quotes"]=[row["target"]]
+            row["tags"]=["same"]
+            vec["same"]=np.array([1.,1.])
+            vec[row["target"]]=vec[row["arms"][data.ARMS[0]][0]["reasons"][0]]=np.eye(2)[i]
+        rows[0]["arms"][data.ARMS[0]][1]["strict"]=False
+        rows[1]["arms"][data.ARMS[0]][0]["reasons"]=["same"]
+        rows[1]["arms"][data.ARMS[1]][0]["reasons"]=[]
+        out=dis.score(rows,vec)["repeated_choices"]
+        self.assertEqual(out["first"]["memory"]["counts"]["both_own"],1)
+        self.assertEqual(out["first"]["labels"]["counts"]["unresolved"],1)
+        self.assertEqual(out["strict"]["memory"]["counts"]["unresolved"],2)
+        self.assertEqual(out["strict"]["memory"]["same_explicit_choice_fraction"],0)
         self.assertEqual(dis.intervals([1.,1.,1.])["sign_flip_two_sided"],.25)
 
 

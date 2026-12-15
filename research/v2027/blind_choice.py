@@ -213,6 +213,7 @@ def load_seal(key,packets,record):
 def evaluate(key,ratings,strict=False):
     """Keep all pairs. A, B are directional. The other three outcomes remain distinct."""
     scores = {name: [[] for _ in range(key["counts"]["pairs"])] for name in data.ARMS}
+    groups = {name: [[[None,None] for _ in range(2)] for _ in scores[name]] for name in data.ARMS}
     counts = {name:Counter() for name in data.ARMS}
     for token,info in key["links"].items():
         arm = info["arm"]
@@ -222,6 +223,9 @@ def evaluate(key,ratings,strict=False):
         if not status:
             choice = ratings[token]
             status = ("own" if choice==info["correct"] else "other") if choice in ("a","b") else choice
+        repeats = groups[arm][info["pair"]][info["side"]]
+        require(repeats[info["repeat"]] is None, "Duplicate repeat")
+        repeats[info["repeat"]] = status if status in ("own","other") else "unresolved"
         value = {"own":1.0,"other":0.0}.get(status,0.5)
         scores[arm][info["pair"]].append(value)
         counts[arm][status]+=1
@@ -239,6 +243,7 @@ def evaluate(key,ratings,strict=False):
     out["difference_zero_if_missing"] = out[left]["zero_if_missing"] - out[right]["zero_if_missing"]
     deltas = [mean(a)-mean(b) for a,b in zip(scores[left],scores[right])]
     out["pair_wins_ties_losses"] = [sum(x>0 for x in deltas),deltas.count(0),sum(x<0 for x in deltas)]
+    out["repeated_choices"],_ = data.paired_repeats(groups[left],groups[right])
     return out
 
 

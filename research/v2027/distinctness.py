@@ -64,6 +64,52 @@ def similarity(a,b):
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
+def swap_score(pairs, vectors, method="first", reverse_second=False):
+    """Compare the original two assignments with their swap, canceling common target effects."""
+    import numpy as np
+    require(pairs and method in ("first","strict","history"), "Choose a matched swap test")
+    require(not (reverse_second and method=="history"), "Static history has no repeats")
+
+    def margin(row, other, arm, rep):
+        record = row["arms"][arm][rep]
+        if method=="history":
+            texts = row["quotes" if arm==data.ARMS[0] else "tags"]
+        else:
+            if method=="strict" and not record["strict"]:
+                return None
+            texts = record["reasons"][:1]
+        if not texts or data.same_target(row,other):
+            return None
+        center = pb.normalize(np.sum([vectors[t] for t in texts],axis=0))
+        return float(center @ (vectors[row["target"]]-vectors[other["target"]]))
+
+    def outcomes(a,b,arm):
+        out = []
+        for r in range(1 if method=="history" else 2):
+            left = margin(a,b,arm,r)
+            right = margin(b,a,arm,1-r if reverse_second else r)
+            out.append(0.5 if left is None or right is None else preference(left+right,0))
+        return out
+
+    results = {"pairs":len(pairs)}
+    values = []
+    both = []
+    for arm,name in zip(data.ARMS,("memory","labels"),strict=True):
+        scores = [outcomes(a,b,arm) for a,b in pairs]
+        values.append([mean(x) for x in scores])
+        results[name] = {"mean_score":mean(values[-1]),
+                         "tied_or_missing":sum(row.count(0.5) for row in scores)}
+        if method!="history":
+            results[name].update(both_own=scores.count([1,1]), both_swapped=scores.count([0,0]),
+                                 changed=sum(set(c)=={0,1} for c in scores),
+                                 unresolved=sum(.5 in c for c in scores))
+            both.append([int(pair==[1,1]) for pair in scores])
+    results["average"] = summary(*values)
+    if method!="history":
+        results["both_own"] = summary(*both)
+    return results
+
+
 def score(rows, vectors):
     import numpy as np
     lookup = {r["token"]: r for r in rows}
@@ -99,6 +145,20 @@ def score(rows, vectors):
         return [[point(a["token"], b["token"], arm, rep, method)
                  for a, b in (pair, pair[::-1]) for rep in range(2)] for pair in blocks]
 
+    def repeat_grid(blocks, arm, method):
+        def outcome(score, present):
+            if not present or score==0.5:
+                return "unresolved"
+            return "own" if score==1 else "other"
+        return [[[outcome(*x) for x in answers[:2]], [outcome(*x) for x in answers[2:]]]
+                for answers in grid(blocks,arm,method)]
+
+    def repeated(blocks, method, uncertainty=True):
+        result, delta = data.paired_repeats(*(repeat_grid(blocks,arm,method) for arm in data.ARMS))
+        if uncertainty:
+            result.update(intervals(delta))
+        return result
+
     def paired(blocks, method, versus=None):
         raw = [grid(blocks, data.ARMS[0], method), grid(blocks, data.ARMS[1], versus or method)]
         values = [[mean(x for x, _ in row) for row in v] for v in raw]
@@ -113,6 +173,8 @@ def score(rows, vectors):
     panels["history_only"] = paired(pairs, "quotes", "tags")
     unique = [p for p in pairs if not any(data.duplicate_history(r) for r in p)]
     panels["no_repeated_target"] = paired(unique, "first") if unique else None
+    repeats = {name:repeated(pairs,name) for name in ("first","strict","lexical")}
+    repeats["no_repeated_target"] = repeated(unique,"first") if unique else None
     # Post hoc. Suppress both arms in a slot when either explicitly says "标签".
     # Never edit the wording. Equal weight per retained subject and per complete pair.
     kept = [[], []]
@@ -135,11 +197,18 @@ def score(rows, vectors):
     panels["posthoc_no_label_word"] = (dict(summary(*kept), positions_per_arm=slots) if slots else None)
     rng = random.Random(SEED)
     shifts = []
+    repeat_shifts = []
     for _ in range(1000):
         rematched, _ = data.pair(rows, rng)
         scores = [mean(x for p in grid(rematched,arm) for x,ok in p) for arm in data.ARMS]
         shifts.append(scores[0] - scores[1])
+        repeat_shifts.append(repeated(rematched,"first",False)["both_own_difference"])
+    repeats.update(rematched_mean_delta=mean(repeat_shifts),
+                   rematched_range=np.percentile(repeat_shifts,[2.5,97.5]).tolist())
+    swaps = {name:swap_score(pairs,vectors,name) for name in ("first","strict","history")}
+    swaps["reverse_second"] = swap_score(pairs,vectors,reverse_second=True)
     return {"counts": counts, "panels": panels, "identical_targets": sum(data.same_target(*p) for p in pairs),
+            "repeated_choices":repeats, "swap_comparison":swaps,
             "rematched_mean_delta": mean(shifts), "rematched_range": np.percentile(shifts,[2.5,97.5]).tolist(),
             "scope":"Post hoc paired similarity, no independent human ratings or simulation accuracy."}
 
