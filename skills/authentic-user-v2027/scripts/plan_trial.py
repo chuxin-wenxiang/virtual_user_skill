@@ -85,7 +85,7 @@ def _execute(run_dir, credential_dir, consent_file):
         prompt = vw.safe_path(Path(run['input_dir']), call['prompt']).read_bytes()
         vw.require(hashlib.sha256(prompt).hexdigest() == call['prompt_sha256'],
                    'Prompt changed after run loading, no request made')
-        prompt = prompt.decode('utf-8')
+        prompt,request_schema = vw.request_for(run,call,prompts,prompt.decode('utf-8'),output_schema)
         attempt = {'call_id': key, 'run_sha256': run['run_sha256'], 'status': 'started', 'started_unix': time.time()}
         # Exclusive attempt and receipt creation are a second barrier after the run lock.
         for pending in (root / 'provider-events' / (key + '.json'), root / 'incoming' / (key + '.json')):
@@ -93,7 +93,7 @@ def _execute(run_dir, credential_dir, consent_file):
         au.write_new(attempt_path, json.dumps(attempt, ensure_ascii=False, indent=2) + '\n')
         try:
             result = client.respond(config['model'], prompt, transport['adapter_instructions'],
-                                    schema=output_schema, max_input_chars=transport['max_input_characters'],
+                                    schema=request_schema, max_input_chars=transport['max_input_characters'],
                                     max_output_chars=transport['max_output_characters'])
         except Exception as exc:
             state['transport_failures'] += 1

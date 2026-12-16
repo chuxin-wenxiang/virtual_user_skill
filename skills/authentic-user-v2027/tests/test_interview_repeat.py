@@ -46,6 +46,47 @@ class SameInput(unittest.TestCase):
         status=ir.execute(self.first,self.second,self.out,verify=True)
         return status,au.read_object(self.out/'comparison.json'),(self.out/'comparison.md').read_text()
 
+    def test_tag_only_first_choice_not_compared_or_silently_replaced(self):
+        self.run_job(self.first)
+        self.a['wire_answer']['hypotheses'][0]['source_refs'].append('F001')
+        self.r['items'][0]['clauses'][0]['source_refs']=['F001']
+        self.run_job(self.second)
+        _,result,body=self.result()
+        self.assertEqual(result['rounds'][1]['first_status'],'lead_only')
+        self.assertIsNone(result['rounds'][1]['delivered'])
+        self.assertIsNone(result['same_delivered_wording'])
+        self.assertFalse(result['initial_candidates_both_retained'])
+        self.assertIn('仅作核实线索',body)
+        text=(self.second/'interview.md').read_text()
+        self.assertIn('仅供核实的线索',text)
+        self.assertNotIn(self.a['wire_answer']['hypotheses'][0]['text'],text)
+        self.assertIn(self.a['wire_answer']['hypotheses'][1]['text'],text)
+        self.assertEqual(au.read_object(self.second/'review-audit.json')['lead_only_count'],1)
+
+    def test_conflicting_estimate_is_not_reported_as_a_prediction(self):
+        p=dict(direction='promoter',reason=dp.PERSISTENCE,source_refs=['F014'],confidence='low')
+        a=dict(self.a,wire_answer=dict(dp.empty(),prediction=p,unknowns=['no_supported_estimate']))
+        self.run_job(self.first,'attitude',answer=a,review=dict(self.r,items=[]))
+        report=(self.first/'interview.md').read_text()
+        self.assertIn('已隔离该预测',report)
+        self.assertIn('下方历史对照不能填补',report)
+        self.assertEqual(au.read_object(self.first/'review-audit.json')['forecast_basis']['basis'],'abstained')
+        self.assertFalse(au.read_object(self.first/'precheck.json')['raw_task_pass'])
+
+    def test_repeated_persistence_is_labeled_as_one_rule(self):
+        p=dict(direction='promoter',reason=dp.PERSISTENCE,source_refs=['F014'],confidence='low')
+        a=dict(self.a,wire_answer=dict(dp.empty(),prediction=p))
+        spec=it.dr.task(self.b['evidence'],a['wire_answer'],'individual_memory','domestic_hotel')
+        clauses=[dict(self.r['items'][2]['clauses'][1],clause_index=i,source_refs=['F014'])
+                 for i in range(len(spec['atom_bindings'][0]['clauses']))]
+        r=dict(self.r,items=[dict(atom_index=0,clauses=clauses)])
+        for dest in (self.first,self.second):
+            self.run_job(dest,'attitude',answer=a,review=r)
+        _,result,body=self.result()
+        self.assertEqual(result['attitude_direction'],'same')
+        self.assertEqual(result['rounds'][0]['forecast_basis']['basis'],dp.PERSISTENCE)
+        self.assertIn('不能验证个性化预测能力',body)
+
     def test_synthetic_replay_is_offline_and_uses_only_cited_quotes(self):
         with patch('socket.socket',side_effect=AssertionError('no network')), \
              patch('authentic_user.resolve_root',side_effect=AssertionError('no private profiles')):

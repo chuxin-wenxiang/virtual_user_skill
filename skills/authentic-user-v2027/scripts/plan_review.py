@@ -48,6 +48,59 @@ def batch_schema(protocol="field-bound-v3"):
     item=(decision_review if protocol==decision_review.NAME else scope_review if protocol==scope_review.NAME else clause_review if protocol==clause_review.NAME else atomic_review if protocol == "atomic-bound-v4" else ar).schema();item['properties']['review_id']={'type':'string'};item['required'].append('review_id')
     return {'type':'object','properties':{'reviews':{'type':'array','minItems':1,'maxItems':4,'items':item}},'required':['reviews'],'additionalProperties':False}
 
+def precheck_task(run, payload, wire):
+    c=payload['user_context']
+    policy=run['model_config']['transport'].get('generation_policy')
+    scope=decision_protocol.TASKS[payload['question_id']] if policy==decision_protocol.POLICY else None
+    return decision_protocol.precheck(c['evidence'],wire,c.get('capability',{}).get('level'),
+                                      c.get('target_industry'),scope=scope)
+
+
+def request_schema(run, batch):
+    """One required object slot per task. Recheck identifiers and digests after parsing."""
+    protocol=review_protocol(run)
+    spec=batch_schema(protocol)
+    if run['model_config']['transport'].get('review_binding')==decision_review.BOUND_SCHEMA:
+        vw.require(protocol==decision_review.NAME and 1<=len(batch)<=4
+                   and len({t['review_id'] for t in batch})==len(batch), 'Invalid review batch binding')
+        slots={t['review_id']:decision_review.bound_schema(t,batch=True) for t in batch}
+        spec['properties']['reviews']={'type':'object','properties':slots,'required':list(slots),
+                                       'additionalProperties':False}
+    return spec
+
+
+def review_instructions(run):
+    _,reviewer=protocols(run)
+    if run['model_config']['transport'].get('review_binding')==decision_review.BOUND_SCHEMA:
+        return reviewer.BATCH_INSTRUCTIONS
+    return reviewer.INSTRUCTIONS
+
+
+def parsed_reviews(text,run,batch):
+    def unique(pairs):
+        result=dict(pairs)
+        vw.require(len(pairs)==len(result),'Duplicate key in review JSON')
+        return result
+    obj=json.loads(text,object_pairs_hook=unique)
+    vw.require(isinstance(obj,dict) and set(obj)=={'reviews'},'Invalid review envelope')
+    rows=obj['reviews']
+    expected={t['review_id'] for t in batch}
+    if run['model_config']['transport'].get('review_binding')==decision_review.BOUND_SCHEMA:
+        vw.require(isinstance(rows,dict) and set(rows)==expected and
+                   all(isinstance(v,dict) and v.get('review_id')==k for k,v in rows.items()),
+                   'Missing, unknown or mismatched review slot')
+        rows=list(rows.values())
+    vw.require(isinstance(rows,list),'Invalid review list')
+    ids=[row.get('review_id') if isinstance(row,dict) else None for row in rows]
+    vw.require(len(ids)==len(batch)==len(expected) and all(isinstance(r,str) for r in ids)
+               and set(ids)==expected, 'Unknown, duplicate or missing review ID')
+    return rows
+
+
+def batch_hashes(run, records):
+    return [vw.digest(request_schema(run,records[i:i+4])) for i in range(0,len(records),4)]
+
+
 def outbound_tasks(batch, protocol):
     if protocol not in ('atomic-bound-v4',clause_review.NAME,scope_review.NAME,decision_review.NAME): return batch
     return [{k:v for k,v in task.items() if k not in ('evidence','selected_fields','precheck','original_wire_sha256')} for task in batch]
@@ -56,6 +109,9 @@ def outbound_tasks(batch, protocol):
 def derive(evidence, wire, review, run, level=None, industry=None):
     ap, ar = protocols(run)
     if ap is decision_protocol:
+        if run['model_config']['transport'].get('generation_policy')==ap.POLICY:
+            final,trace=ar.assess(evidence,wire,review,level,industry)
+            return {'answer':ap.render(evidence,final,level,industry), **trace}
         errors=[];policy=[];decisions=[]
         final=ar.apply(evidence,wire,review,errors,policy,level,industry,decisions)
         return {"answer":ap.render(evidence,final,level,industry),"review_contract_errors":errors,"policy_withdrawals":policy,
@@ -127,11 +183,13 @@ def precheck(evidence, wire, level=None):
     return out, log
 
 
-def precheck_bundle(bundle, answer):
+def precheck_bundle(bundle, answer, *, scope=None):
     au.validate_bundle(bundle)
     vw.require(answer.get('bundle_sha256') == bundle['bundle_sha256'], 'Precheck answer belongs to another bundle')
     wire = answer.get('wire_answer')
-    filtered, log = decision_protocol.precheck(bundle['evidence'],wire,bundle['capability']['level'],bundle.get('industry_filter')) if isinstance(wire,dict) and wire.get('protocol_version')==5 else precheck(bundle['evidence'], wire, bundle['capability']['level'])
+    if scope is None and bundle['skill_version']==au.VERSION:
+        scope='general'
+    filtered, log = decision_protocol.precheck(bundle['evidence'],wire,bundle['capability']['level'],bundle.get('industry_filter'),scope=scope) if isinstance(wire,dict) and wire.get('protocol_version')==5 else precheck(bundle['evidence'], wire, bundle['capability']['level'])
     rendered = au.render_bound_answer(bundle, {'bundle_sha256':bundle['bundle_sha256'], 'answer_mode':answer.get('answer_mode'), 'wire_answer':filtered})
     return rendered, {'origin':'deterministic_precheck_withdrawal', 'bundle_sha256':bundle['bundle_sha256'], 'original_wire_sha256':ar.digest(wire), 'filtered_wire_sha256':ar.digest(filtered), 'precheck':log}
 
@@ -145,7 +203,7 @@ def candidates(root,calls,prompts,run):
         try:
             if ap is decision_protocol:
                 context=payload['user_context']
-                candidate,log=ap.precheck(context['evidence'],wire,context.get('capability',{}).get('level'),context.get('target_industry'))
+                candidate,log=precheck_task(run, payload, wire)
                 task=ar.task(context['evidence'],candidate,context.get('capability',{}).get('level'),context.get('target_industry'))
                 task.update(original_wire_sha256=ar.digest(wire),precheck=log)
             elif ap is atomic_protocol:
@@ -182,14 +240,16 @@ def execute(run_dir,credential_dir,consent_file,phase_config=None):
         records,by_review,rejected=candidates(root,calls,prompts,run)
         for cid,row in rejected.items():vw.save(dest/(cid+'.rejected.json'),row)
         batches=[records[i:i+4] for i in range(0,len(records),4)]
-        plan={'run_sha256':run['run_sha256'],'total_candidates':len(calls),'structural_rejections':rejected,'phase_sources_sha256':sources,'phase_amendment':au.read_object(phase_config) if phase_config else None,'candidate_count':len(records),'batches':len(batches),'batch_size':4,'automatic_retries':0,'schema':batch_schema(protocol),'instructions':ar.INSTRUCTIONS,'model':review_model(run),'tasks':records,'judge_access':False}
+        plan={'run_sha256':run['run_sha256'],'total_candidates':len(calls),'structural_rejections':rejected,'phase_sources_sha256':sources,'phase_amendment':au.read_object(phase_config) if phase_config else None,'candidate_count':len(records),'batches':len(batches),'batch_size':4,'automatic_retries':0,'schema':batch_schema(protocol),'instructions':review_instructions(run),'model':review_model(run),'tasks':records,'judge_access':False}
+        if 'review_binding' in run['model_config']['transport']:
+            plan['batch_schema_sha256']=batch_hashes(run,records)
         vw.save(dest/'plan.json',plan);vw.save(dest/'private-key.json',by_review)
         client=cp.PlanClient(credential_dir);state={'status':'running','planned_batches':len(batches),'structural_rejections':len(rejected),'completed_batches':0,'reviewed_answers':0,'global_review_rejections':0,'review_pending_atoms':0,'input_tokens':0,'output_tokens':0,'paid_fallback_used':False};intervals=[];response_ids=set()
         for i,batch in enumerate(batches,1):
             for name,expected in sources.items():
                 vw.require(hashlib.sha256((Path(__file__).parent/name).read_bytes()).hexdigest()==expected,'Source changed during source-only audit')
             bid=f'B{i:03d}';prompt=json.dumps({'tasks':outbound_tasks(batch,protocol)},ensure_ascii=False);started=time.time();vw.save(dest/(bid+'.attempt.json'),{'status':'started','started_unix':started,'run_sha256':run['run_sha256']})
-            try:result=client.respond(plan['model'],prompt,ar.INSTRUCTIONS,schema=batch_schema(protocol),max_input_chars=40000,max_output_chars=20000,timeout=review_timeout(run))
+            try:result=client.respond(plan['model'],prompt,plan['instructions'],schema=request_schema(run,batch),max_input_chars=40000,max_output_chars=20000,timeout=review_timeout(run))
             except Exception as e:
                 state.update(status='stopped_transport',reason=str(e) if isinstance(e,au.InputError) else type(e).__name__);cp.atomic_private(dest/'status.json',state);print(json.dumps(state),flush=True);return state
             vw.save(dest/(bid+'.receipt.json'),result)
@@ -201,13 +261,11 @@ def execute(run_dir,credential_dir,consent_file,phase_config=None):
             vw.save(dest/(bid+'.index.json'),{'receipt_sha256':hashlib.sha256((dest/(bid+'.receipt.json')).read_bytes()).hexdigest(),'started_unix':started,'finished_unix':finished,'response_id':rid,'request_body_sha256':result['request_body_sha256']})
             expected={t['review_id']:t for t in batch};seen=set()
             try:
-                out=json.loads(result['text']);vw.require(isinstance(out,dict) and set(out)=={'reviews'} and isinstance(out['reviews'],list),'Invalid review envelope')
-                ids=[row.get('review_id') if isinstance(row,dict) else None for row in out['reviews']]
-                vw.require(len(ids)==len(batch) and all(isinstance(r,str) for r in ids) and len(set(ids))==len(ids) and set(ids)==set(expected),'Unknown, duplicate or missing review ID')
+                rows=parsed_reviews(result['text'],run,batch)
             except (ValueError,au.InputError) as exc:
                 state.update(status='stopped_review_contract',reason=str(exc) if isinstance(exc,au.InputError) else 'Invalid review JSON')
                 cp.atomic_private(dest/'status.json',state);return state
-            for row in out['reviews']:
+            for row in rows:
                 rid=row.get('review_id');vw.require(rid in expected and rid not in seen,'Unknown or duplicate review ID');seen.add(rid)
                 assessment={k:v for k,v in row.items() if k!='review_id'};task=expected[rid]
                 try:derived=derive(task['evidence'],task['candidate'],assessment,run,task.get('capability_level'),task.get('target_industry'))
@@ -234,8 +292,10 @@ def audit(run_dir):
     directory,run,calls,prompts=vw.load_run(run_dir);root=directory.parent;dest=root/'source-review'
     ap, ar = protocols(run); protocol = review_protocol(run)
     plan=au.read_object(dest/'plan.json');key=au.read_object(dest/'private-key.json')
-    vw.require(plan['run_sha256']==run['run_sha256'] and plan['schema']==batch_schema(protocol) and plan['instructions']==ar.INSTRUCTIONS and plan['model']==review_model(run),'Source review plan changed')
+    vw.require(plan['run_sha256']==run['run_sha256'] and plan['schema']==batch_schema(protocol) and plan['instructions']==review_instructions(run) and plan['model']==review_model(run),'Source review plan changed')
     records,expected_key,rejected=candidates(root,calls,prompts,run)
+    if 'review_binding' in run['model_config']['transport']:
+        vw.require(plan.get('batch_schema_sha256')==batch_hashes(run,records),'Review batch schemas changed')
     vw.require(plan['tasks']==records and key==expected_key and plan.get('structural_rejections')==rejected and plan.get('total_candidates')==len(calls),'Review coverage or structural failure set changed')
     all_candidates={v['call_id'] for v in key.values()}
     review_rejections={p.name[:-len('.review-rejected.json')] for p in dest.glob('*.review-rejected.json')}
@@ -250,21 +310,21 @@ def audit(run_dir):
         batch=plan['tasks'][offset:offset+4];bid=f'B{offset//4+1:03d}'
         receipt=au.read_object(dest/(bid+'.receipt.json'));index=au.read_object(dest/(bid+'.index.json'))
         sha=hashlib.sha256((dest/(bid+'.receipt.json')).read_bytes()).hexdigest();vw.require(sha==index['receipt_sha256'],'Review receipt changed');hashes[bid]=sha
-        body={'model':plan['model'],'instructions':plan['instructions'],'input':[{'role':'user','content':[{'type':'input_text','text':json.dumps({'tasks':outbound_tasks(batch,protocol)},ensure_ascii=False)}]}],'reasoning':{'effort':'low'},'store':False,'stream':True,'text':{'format':{'type':'json_schema','name':'authentic_user_trial','strict':True,'schema':batch_schema(protocol)}}}
+        body={'model':plan['model'],'instructions':plan['instructions'],'input':[{'role':'user','content':[{'type':'input_text','text':json.dumps({'tasks':outbound_tasks(batch,protocol)},ensure_ascii=False)}]}],'reasoning':{'effort':'low'},'store':False,'stream':True,'text':{'format':{'type':'json_schema','name':'authentic_user_trial','strict':True,'schema':request_schema(run,batch)}}}
         vw.require(hashlib.sha256(json.dumps(body,ensure_ascii=False).encode()).hexdigest()==receipt['request_body_sha256']==index['request_body_sha256'],'Review transmitted body differs')
         response=receipt['response'];rid=response['id'];vw.require(rid==index['response_id'] and rid not in ids and response['status']=='completed' and response['model']==plan['model'] and receipt['paid_fallback_used'] is False,'Review response identity/status/billing mismatch');ids.add(rid)
         interval=(index['started_unix'],index['finished_unix']);vw.require(interval[0]<=interval[1],'Review clock invalid');intervals.append(interval)
         for field in ('input_tokens','output_tokens'):
             if field=='input_tokens':total_in+=response['usage'][field]
             else:total_out+=response['usage'][field]
-        rows=json.loads(receipt['text'])['reviews'];vw.require(len(rows)==len(batch) and {r['review_id'] for r in rows}=={x['review_id'] for x in batch},'Review grid mismatch')
+        rows=parsed_reviews(receipt['text'],run,batch)
         by_id={r['review_id']:r for r in rows}
         for task in batch:
             cid=key[task['review_id']]['call_id'];source=au.read_object(root/'incoming'/(cid+'.json'))['answer']['wire_answer'];evidence=prompts[calls[cid]['prompt']]['payload']['user_context']['evidence']
             candidate = source
             if ap is decision_protocol:
                 context=prompts[calls[cid]['prompt']]['payload']['user_context']
-                candidate,log=ap.precheck(evidence,source,context.get('capability',{}).get('level'),context.get('target_industry'))
+                candidate,log=precheck_task(run, prompts[calls[cid]['prompt']]['payload'], source)
                 vw.require(task['original_wire_sha256']==ar.digest(source) and task['precheck']==log, 'Decision precheck differs from original')
             elif ap is atomic_protocol:
                 candidate, log = precheck(evidence, source, prompts[calls[cid]['prompt']]['payload']['user_context'].get('capability',{}).get('level'))

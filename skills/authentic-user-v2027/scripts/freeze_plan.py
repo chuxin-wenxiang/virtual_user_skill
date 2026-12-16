@@ -35,7 +35,7 @@ def preset(model,reviewer):
                 'revision_policy':'provider_alias_exploratory','max_input_characters':40000,
                 'max_output_characters':20000,'reported_output_token_guard':6000,
                 'execution_order':'paired_interleaved_v1','concurrency':1,'automatic_retries':0,
-                'adapter_instructions':'只按输入输出decision-bound-v5 JSON；态度估计、条件反应和脚本基线分列，未支持的AI估计保持null，不编经历。',
+                'adapter_instructions':dp.ADAPTER,'generation_policy':dp.POLICY,'review_binding':dr.BOUND_SCHEMA,
                 'response_protocol':dp.NAME,'source_review_protocol':dr.NAME,
                 'source_review_model':reviewer,'source_review_timeout_seconds':300,
                 'output_schema_sha256':vw.digest(dp.schema()),
@@ -46,14 +46,17 @@ def preset(model,reviewer):
 def inspect_inputs(inputs,judges):
     """Only aggregate checks leave the audit. Model inputs never include the judges."""
     audit=vw.audit(inputs,judges)
-    base,manifest,protocol,calls,_=vw.audit_inputs(inputs)
+    _,manifest,protocol,calls,prompts=vw.audit_inputs(inputs)
     vw.require(protocol.get('response_protocol')==dp.NAME and manifest['skill_version']==au.VERSION
                and protocol.get('comparison_kind')=='memory_vs_computed_baselines',
                'Build current single-memory decision-v5 inputs first')
-    longest=max(len(vw.safe_path(base,c['prompt']).read_bytes().decode('utf-8')) for c in calls)
+    requests=vw.request_index(prompts)
+    longest=max(r['characters'] for r in requests.values())
     vw.require(longest<=40000,'A prompt exceeds the plan input character guard')
     return {'users':audit['users'],'prompts':audit['prompts'],'generation_positions':len(calls),
             'review_batch_limit':(len(calls)+3)//4,'longest_prompt_chars':longest,
+            'generation_policy':dp.POLICY,'review_binding':dr.BOUND_SCHEMA,'generation_index_sha256':vw.digest(requests),
+            'computed_baseline_sent':False,
             'time_boundary_violations':audit['time_boundary_violations'],'manifest_sha256':vw.digest(manifest)}
 
 
@@ -104,7 +107,7 @@ def freeze(inputs,judges,config,review,output):
                run['inputs_manifest_sha256']==meta['manifest_sha256'],'Unexpected input change during freeze')
     status={**meta,'skill_version':au.VERSION,'run_sha256':result['run_sha256'],
             'source_count':len(source_hashes(dest)),'review_schema_sha256':vw.digest(pr.batch_schema(dr.NAME)),
-            'review_instructions_sha256':vw.text_digest(dr.INSTRUCTIONS),
+            'review_instructions_sha256':vw.text_digest(dr.BATCH_INSTRUCTIONS),
             'model_calls':0,'consent_recorded':False,'usage_or_billing_verified':False}
     vw.save(root/'preflight.json',status)
     return status

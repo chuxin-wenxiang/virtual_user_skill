@@ -1,6 +1,6 @@
 # 可选：使用现有 ChatGPT 套餐执行试验
 
-alpha.16 的 v5 批试请按[当前验证指南](validation-alpha16.md)生成配置和 19 份源码快照。本文后面的早期 JSON 样例及旧版 schema 仅用于复核历史运行。
+[alpha.20 的 v5 批试](evidence-first-alpha20.md)请按[当前验证指南](validation-alpha16.md)生成配置和 19 份源码快照。本文后面的早期 JSON 样例及旧版 schema 仅用于复核历史运行。
 
 开始前核对[官方套餐说明](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)和当前账号的[用量设置](https://chatgpt.com/settings/usage)。若要求零额外支出，需确认用量覆盖、超限使用积分和自动充值均关闭，并留意组织设置。仅凭脚本没有付费回退或拿到成功响应无法证明账号费用状态。无法确认就停止外部请求。
 
@@ -30,7 +30,9 @@ python3 scripts/chatgpt_plan.py probe --credential-dir /private/tmp/plan-auth --
 
 `probe` 使用空资料的未知问题，不包含真实档案。先核对成功状态和用量，再决定是否开始。明确资料外发范围、目的地和真实原话的识别风险，取得用户同意；套餐授权不能替代资料传输授权。隐藏后续答案仍留本地。
 
-## 冻结套餐配置
+## 旧协议的配置示例
+
+新批次由 `freeze_plan.py` 生成配置。生成端与审核端对应 `evidence-first-v1` 和 `per-task-schema-v1`。本地输入与外发正文分别核验，按题限定字段，审核位置与两个完整校验值绑定。请勿沿用历史配置启动新批次。
 
 下面是探索性小样本配置的形状；模型别名必须替换为实际可用项，`adapter_instructions` 两条件完全相同。`output_schema_sha256` 用脚本打印实际值后填写：
 

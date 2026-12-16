@@ -25,7 +25,7 @@ def plain(value):
 
 def audited(bundle, original, review, final, scope=None):
     scoped, withheld = (fp.enforce(original,scope,bundle['capability']['level']) if scope else (original,[]))
-    checked, log = pr.precheck_bundle(bundle, scoped)
+    checked, log = pr.precheck_bundle(bundle, scoped, scope=scope if bundle['skill_version'] in fp.EVIDENCE_FIRST_VERSIONS else None)
     require(checked['protocol_version']==5,'Only decision-bound-v5 is supported')
     wire, trace = sources.assess(bundle,checked['wire_answer'],review)
     result = au.render_bound_answer(bundle, {'bundle_sha256':bundle['bundle_sha256'],
@@ -45,6 +45,16 @@ def follow_up(scope, wire, depth):
     if 'missing_complaint_compensation' in wire['unknowns'] or 'missing_amount' in wire['unknowns']:
         return '当时有没有联系过平台？如果有，对方怎样处理，最后有什么结果？'
     return '这次有哪些细节和你的预期一致，哪些不同？能举一个具体例子吗？'
+
+
+def comparison_note(basis):
+    return {
+        'abstained':'本次没有可用的类别估计。下方历史对照不能填补这个缺口。',
+        'latest_survey_persistence':'本次直接沿用最近一次同业评分的类别。与脚本对照使用了同一条规则，不能算独立支持。',
+        'same_as_latest':'本次与最近评分同类，使用了自写理由。方向相同不能说明提供了额外预测信息。',
+        'different_from_latest':'本次与最近评分不同。请核对支持变化的原话、时间和条件，尚不能断言态度已变。',
+        'no_comparable_latest':'最近一次同业评分无可比类别。请核对估计依据和记录范围。'
+    }[basis['basis']]
 
 
 def brief(bundle, original, review, final, *, include_attitude=False, scope=None):
@@ -93,12 +103,24 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
             span=part.rstrip('，；。、！？\n')
             parts.append(plain(span)+cite(c['source_refs']).lstrip()+plain(part[len(span):]))
         return ''.join(parts)+suffix
+    leads=[link for link in links or [] if link.get('support')=='lead_only']
     for kind,title in (('topic_hypothesis','可能的关注点 · AI 推断'),('conditional_forecast','条件反应 · AI 推断'),
                        ('source_summary','对历史记录的概括')):
-        section(title,[statement(a) for a in atoms if a['kind']==kind])
+        section(title,[statement(a) for a in atoms if a['kind']==kind and
+                       by_path.get(tuple(a['path']),{}).get('support')!='lead_only'])
+    section('仅供核实的线索',[f"候选 {link['delivered_path'][1]+1} 的关注点缺少逐句对应的原话。"
+                           '仅回查记录，不能当作本人表达。'+cite(link['reviewed_refs']) for link in leads])
     if include_attitude:
         estimates=[statement(a) for a in atoms if a['kind']=='attitude_estimate']
+        if pre.get('estimate_conflict'):
+            estimates.append('原回答同时估计类别并表示无法估计，已隔离该预测。')
         section('下次同业评分估计 · 未校准',estimates or ['AI 未给出可交付的类别。'])
+        if 'forecast_basis' in pre['trace']:
+            basis=pre['trace']['forecast_basis']
+            lines+=['', comparison_note(basis),
+                    '', f"可见同业评分共 {basis['score_timestamps']} 个时点，"
+                        f"相邻有效时点间类别变化 {basis['visible_category_changes']} 次，"
+                        f"评分冲突 {basis['conflicted_timestamps']} 个时点。"]
         values=[]
         for label, card in (('沿用最近一次',rendered['baseline']),('采用历史众数',rendered['history_mode'])):
             values.append(label+'的估计为'+dp.DIRECTIONS.get(card['direction'],'未知')+'。'+cite(card['source_refs']))
@@ -109,7 +131,7 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
               'source_scope_boundary':'所选来源不足以确认相关经历或结果。未确认不等于未发生。'}
     unknowns=[phrasing.get(k,dp.UNKNOWN[k]) for k in wire['unknowns']
               if include_attitude or k!='no_supported_estimate']
-    if scope=='priority' and not wire['hypotheses'] and 'no_clear_priority' not in wire['unknowns']:
+    if scope=='priority' and len(wire['hypotheses'])==len(leads) and 'no_clear_priority' not in wire['unknowns']:
         unknowns.insert(0,'当前偏好尚未确认，不能用历史表述代替这次选择。')
     if not unknowns and not selected and not wire['facts']:
         unknowns=['所选资料不足以交付有关本问题的判断。']

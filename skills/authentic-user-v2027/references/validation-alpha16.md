@@ -86,7 +86,7 @@ python3 scripts/update_challenge.py score --directory "$D/change"
 
 ## 3. 可选的八人单记忆臂验证
 
-这是冻结的 `decision-bound-v5` 批试。四个问题、每人每题两次，合计 64 个生成位置，机器核源每批最多 4 份，至多 16 批。生成输入含同业计算基线，和普通访谈的分题指令有区别。生成前固定取样、协议、模型、审核方式和指标，保留原始失败。
+这是冻结的 `decision-bound-v5` 批试。四个问题、每人每题两次，合计 64 个生成位置，机器核源每批最多 4 份，至多 16 批。[已完成的新 8 人试验](pilot-20261216.md)沿用 alpha.16，生成输入含同业对照。[alpha.20 规则](evidence-first-alpha20.md)只在本地保留对照，生成时剔除预先计算的基线，按题目和资料档位绑定输出。生成前固定取样、协议、模型、审核方式和指标，保留原始失败。
 
 ### 仅在本地准备
 
@@ -120,7 +120,7 @@ python3 scripts/freeze_plan.py freeze --input-dir "$D/inputs" --judge-dir "$D/ju
   --output-dir "$T"
 ```
 
-核对 `preflight.json` 的人数、时间越界、请求上限、运行哈希和 19 份源码快照。不要移动输入目录，运行记录绑定其绝对路径。准备和冻结均不调用模型，不写授权。只想检查本地流程可在这里结束。
+核对 `preflight.json` 的人数、时间越界、请求上限、运行哈希和 19 份源码快照。新运行的 `generation_requests` 逐题记录生成请求正文和输出结构的摘要。审核候选就绪后，另存各批 `batch_schema_sha256`。不能把含计算基线的本地 `inputs` 当作生成请求。不要移动输入目录，运行记录绑定其绝对路径。准备和冻结均不调用模型，不写授权。只想检查本地流程可在这里结束。
 
 ### 外部生成与审核需分别获准
 
@@ -168,9 +168,12 @@ for phase in original source-final; do
   python3 scripts/validation_report.py attitude --model-phases-ended --phase "$phase" \
     --run-dir "$T/run" --judge-dir "$D/judge" --output "$D/$phase.json"
 done
+python3 scripts/trial_diagnostics.py --model-phases-ended \
+  --run-dir "$T/run" --judge-dir "$D/judge" --deck "$D/deck" \
+  --output "$D/trial-diagnostics.json"
 ```
 
-原始与复核后结果分开。按人汇总两次生成，报告可分类人数、未知、失败、预测偏离最近值时改对和改错的次数。不要按已回答子集替代全分母。Q4 和解释质量还需单独判断，不由 Q2 推出。
+诊断脚本接受有完整回执和逐项处置的 v5 运行，先核对两阶段结果和题包，再读取后续记录。原始与复核后结果分开。按人汇总两次生成，报告可分类人数、未知、失败、预测偏离最近值时改对和改错的次数。不要按已回答子集替代全分母。Q4 和解释质量还需单独判断，不由 Q2 推出。
 
 ## 4. 可选的本机历史回测
 

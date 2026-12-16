@@ -10,7 +10,7 @@ import authentic_user as au
 import decision_protocol as dp
 import focus_prompt as fp
 import interview as it
-from interview_brief import plain
+from interview_brief import plain, comparison_note
 import source_registry as sr
 from validation_workflow import digest, new_dir, require, save, text_digest
 
@@ -26,6 +26,7 @@ RELATIONS = {
     'disjoint':'两轮引用的原话没有交集',
 }
 STATES = {'kept':'已保留', 'absent':'未给出', 'scope':'超出本题或资料范围',
+          'lead_only':'仅作核实线索',
           'precheck':'预检隔离','semantic_withdrawal':'语义撤回',
           'boundary_policy_withdrawal':'边界规则撤下','review_pending':'待复核'}
 
@@ -104,9 +105,18 @@ def extract(run):
         comparison = {'original_position':position, 'text':atom['text'], 'reviewed_refs':cited,
                       'quote_refs':[ref for ref in cited if book[ref]['field']=='text'],
                       'direction':final[group]['direction'] if group=='prediction' else None}
+        if link.get('support')=='lead_only':
+            comparison=None
+            if position==1:
+                first='lead_only'
     else:
         require(first!='kept', 'Original retained candidate missing')
-    return {'first_status':first,'delivered':comparison, 'review_pending':run['status']=='pending',
+    extra={}
+    if 'raw_task_pass' in pre:
+        extra['original_task_pass']=pre['raw_task_pass']
+    if scope=='attitude' and 'forecast_basis' in audit:
+        extra['forecast_basis']=audit['forecast_basis']
+    return {**extra,'first_status':first,'delivered':comparison, 'review_pending':run['status']=='pending',
             'original_structure_pass':pre['raw_strict_v5'],'original_scope_pass':pre['raw_scope_pass'],
             'fact_refs':facts, 'unknowns':sorted(v for v in final['unknowns']
                                                 if scope=='attitude' or v!='no_supported_estimate'),
@@ -155,6 +165,8 @@ def guidance(report):
         return '两轮原回答内容相同，审核记录不同。先核对是否复用了原回答，再检查分歧发生在哪一步。'
     if report['pending']:
         return '先处理待复核的判断。当前只能查看已保留部分。'
+    if any(r['first_status']=='lead_only' for r in report['rounds']):
+        return '至少一轮的首条关注点缺少对应原话。先核实真实取舍，不用后续候选替代它。'
     if not report['initial_candidates_both_retained']:
         if any(r['delivered'] and r['delivered']['original_position']>1 for r in report['rounds']):
             return '有一轮用后续候选递补。先看首条为何被隔离，不要用递补项证明原判断一致。'
@@ -183,7 +195,7 @@ def render(report, bundle):
         lines.extend(['','**审核未完成，待复核的内容已隔离。**'])
     for i,item in enumerate(report['rounds'],1):
         lines.extend(['',f'## 第 {i} 轮','','原始候选　'+STATES[item['first_status']],''])
-        if not item['original_structure_pass'] or not item['original_scope_pass']:
+        if not item['original_structure_pass'] or not item['original_scope_pass'] or not item.get('original_task_pass',True):
             lines.append('- 原回答存在结构或范围问题，仅展示隔离后的可用部分。')
         answer = item['delivered']
         if answer:
@@ -195,6 +207,8 @@ def render(report, bundle):
             lines.append('- 审核引用'+mark(answer['reviewed_refs'])+'。每个分句的依据见本轮访谈。')
         else:
             lines.append('- 本轮没有可交付的'+NAMES[scope]+'。')
+        if 'forecast_basis' in item:
+            lines.append('- '+comparison_note(item['forecast_basis']))
         if item['fact_refs']:
             lines.append('- 单独列出的历史字段或统计为 '+mark(item['fact_refs'])+'。')
         if item['unknowns']:
@@ -211,6 +225,8 @@ def render(report, bundle):
     if scope=='attitude':
         result={'same':'两轮类别相同，正确性未知。','different':'两轮类别不同。','unavailable':'有一轮或两轮未给出类别，不能判定一致。'}
         lines.append('- '+result[report['attitude_direction']])
+        if all(r.get('forecast_basis',{}).get('basis')==dp.PERSISTENCE for r in report['rounds']):
+            lines.append('- 两轮都直接沿用最近评分。重复应用同一规则不能验证个性化预测能力。')
     if not report['same_fact_selection']:
         lines.append('- 两轮单列的历史字段不同。回查选材范围，不直接判为事实矛盾。')
     if not report['same_unknown_codes']:

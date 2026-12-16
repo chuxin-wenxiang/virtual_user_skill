@@ -40,10 +40,11 @@ def audit(run_dir):
             vw.require(envelope['answer'].get('wire_answer')==wire,'Raw wire answer changed')
         else:vw.require(envelope['answer']==wire,'Raw answer changed')
         prompt=vw.safe_path(Path(run['input_dir']),call['prompt']).read_text()
+        prompt,request_schema=vw.request_for(run,call,prompts,prompt,schema)
         body={'model':config['model'],'instructions':transport['adapter_instructions'],
               'input':[{'role':'user','content':[{'type':'input_text','text':prompt}]}],
               'reasoning':{'effort':'low'},'store':False,'stream':True,
-              'text':{'format':{'type':'json_schema','name':'authentic_user_trial','strict':True,'schema':schema}}}
+              'text':{'format':{'type':'json_schema','name':'authentic_user_trial','strict':True,'schema':request_schema}}}
         vw.require(hashlib.sha256(json.dumps(body,ensure_ascii=False).encode()).hexdigest()==saved['request_body_sha256']==envelope['request_body_sha256'],'Transmitted prompt/schema differs from frozen inputs')
         for field in ('input_tokens','output_tokens'):
             vw.require(envelope['usage'][field]==response['usage'][field],'Returned usage mismatch')

@@ -288,7 +288,7 @@ def build(root, input_dir, judge_dir, per_group=2, repeats=2, include_zero=False
         import source_registry as sr
         if comparison_kind != MEMORY_COMPARISON:
             raise au.InputError("Decision protocol requires the single-memory design; no silent tag-arm fallback")
-        shared = decision.INSTRUCTIONS + sr.MAP_INSTRUCTIONS + "\nINPUT_JSON:\n"
+        shared = decision.LOCAL_HEADER
         protocol.update(protocol_version="fresh-user-decision-bound-v5",response_protocol=response_protocol,source_map_protocol=sr.MAP_VERSION,baseline_protocol="last_same_industry_v1",prediction_target="preregistered_next_heldout_same_industry_nps_record")
         protocol["questions"] = dict(protocol["questions"])
         protocol["questions"]["Q2"] = DECISION_QUESTION

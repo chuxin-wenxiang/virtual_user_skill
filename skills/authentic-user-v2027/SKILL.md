@@ -2,7 +2,7 @@
 name: authentic-user-v2027
 description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、统计个人历史标签或指定词频次、核对原话与推断、比较同一人重复回答的差异，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.19"
+  version: "2027.0.0-alpha.20"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -39,10 +39,10 @@ python3 scripts/interview.py start --dir "$D" --buyer-id USER_ID --question '下
 ## 先生成，再核对每条来源
 
 1. 只读本次 `prompt.txt` 及 `answer.template.json`，将宿主生成的原始回答保存为 `answer.json`。使用模板的 `bundle_sha256` 和 `answer_mode`。不查看隐藏答案或其他用户资料，不把过去的模拟当作新证据。
-2. `individual_memory` 允许有限推断。`limited_attitude` 只能做有条件的表达。`facts_only` 只列事实与未知。`insufficient` 只说明未知。档位仅反映选中资料的深度。
+2. `individual_memory` 允许有限推断。`limited_attitude` 可概括历史并提出条件反应，`hypotheses` 留空，`prediction` 为 null。`facts_only` 只列事实与未知。`insufficient` 只说明未知。档位仅反映选中资料的深度。
 3. 使用 `decision-bound-v5`。`facts` 选至多 4 个 F 字段或 T 统计编号。`summaries` 最多 1 条历史概括，只依据 text 或 score。`hypotheses` 最多 2 条有界解释，第一人称低置信模拟，避免通用原因清单。`reactions` 最多 2 条，注明“如果……可能……”。每条只写 `text/source_refs/confidence`，一条一个判断。来源字段须独立选齐，脚本提取完整原话。`unknowns` 单列缺口，不在合理判断里夹带“资料没写”等自由声明。参见[合成回答](examples/answer-decision-demo.json)。
-4. 标签次数不证明个人排序。明确要求、曾经遇到、已经解决、朋友经历应分清。新近的本人明确表述可改变候选重点，最近一次顺带提及不等于改变偏好。心理和社会机制只在有原话支持时作为可反证的解释，不编动机、身份或具体金额。
-5. 仅当态度题且档位允许时可给 `prediction`，含 `direction/reason/source_refs/confidence`，须有自己的同业 text 或 score。若仅依据最近同业调查延续，可自主选 `reason=latest_survey_persistence` 和低置信度，方向必须匹配，且只选齐该时点全部调查评分。最近时点分数冲突不适用。条件反应声称“仍会推荐”等延续时也要选本条相同类别的同业评分。含估计合计最多 6 条判断。估计为空不补历史分，估计存在不同时填 `no_supported_estimate`。
+4. 每个关注点都要有该条实际用到的本人原话。只有标签或评分时只留待核实线索。标签次数不证明个人排序。明确要求、曾经遇到、已经解决、朋友经历应分清。新近的本人明确表述可改变候选重点，最近一次顺带提及不等于改变偏好。心理和社会机制只在有原话支持时作为可反证的解释，不编动机、身份或具体金额。
+5. 先看支持和相反的可见证据，生成前不读脚本对照。仅当态度题且档位允许时可给 `prediction`，含 `direction/reason/source_refs/confidence`，须有自己的同业 text 或 score。若仅依据最近同业调查延续，可自主选 `reason=latest_survey_persistence` 和低置信度，方向必须匹配，且只选齐该时点全部调查评分。最近时点分数冲突不适用。条件反应声称“仍会推荐”等延续时也要选本条相同类别的同业评分。含估计合计最多 6 条判断。依据不足用 `prediction=null`，无需再选 `no_supported_estimate`。不补历史分。冲突时隔离估计并保留弃答。
 
 ```bash
 python3 scripts/interview.py review --dir "$D"
@@ -58,9 +58,9 @@ python3 scripts/interview.py verify --dir "$D"
 ## 给研究员的交付
 
 - 主阅读件是 `interview.md`。明确这是 AI 模拟，将历史证据、当前解释、条件反应、未知和建议追问分开。保留能追溯的 F/T 编号。不要把待核实的追问写成用户的决定。若只剩历史摘要，明确当前个人偏好尚未确认。
-- 按[逐句核源与追问](references/citations-alpha18.md)交付。只使用各分句审核实际采用的字段。同一条判断里的不同分句可以依据不同。`review-audit.json` 的 `reviewed_sources` 记录交付位置和逐句引用。`candidate_only_refs` 只供审计。不能把底层 `answer.final.json` 的所有候选编号直接当作审核依据。
+- 按[证据与交付规则](references/evidence-first-alpha20.md)及[逐句核源与追问](references/citations-alpha18.md)交付。`lead_only` 不读成第一人称推断，不能用另一条的原话或历史概括补足偏好依据。只使用各分句审核实际采用的字段。同一条判断里的不同分句可以依据不同。`review-audit.json` 的 `reviewed_sources` 记录交付位置和逐句引用。`candidate_only_refs` 只供审计。不能把底层 `answer.final.json` 的所有候选编号直接当作审核依据。
 - 先让本人自由回忆。`priority` 的核实提示供访谈员按需回看该条原话，询问当时是谁的需求和今天是否有变化。不要先读出模拟答案，不要借其他条目的原话引导回答。
-- 态度题额外列 AI 类别估计及最近值、历史众数两个未校准的脚本对照。保留弃答。不得把脚本结果、精确引用或格式通过率当作模型预测优势。
+- 态度题额外列 AI 类别估计及最近值、历史众数两个未校准的脚本对照。明确是否直接沿用历史、仅方向相同或有可见依据支持偏离。保留弃答。不得把脚本结果、精确引用或格式通过率当作模型预测优势。
 - `precheck.json`、`review-audit.json`、`answer.final.json` 用于本地审计。前两种题的底层 v5 记录仍可含脚本对照，仅供诊断。按原组件区分预检、语义撤回、边界规则撤下和待复核。`pending` 退出 2，交付时说明未完成部分已隔离。其他错误停止，检查输入，禁止覆盖原件。`verify` 重算文件一致性，不能证明语义或评审独立性。
 - 原话可能包含个人线索，沟通前只保留必要信息。真实用户 ID、私有索引、未经授权的原话和中间文件留在私有目录。
 
@@ -74,8 +74,8 @@ python3 scripts/interview.py verify --dir "$D"
 
 频次工具用旧 56 人本地复核过[计数与范围](references/frequency-alpha17.md)。同一时点同一项只计一次。检索到字面词不能证明本人立场、独立订单数或事件真实性。
 
-普通访谈无需运行批试。独立验证另读[本版操作指南](references/validation-alpha16.md)、[实验结果与边界](references/results-alpha16.md)和[套餐适配器](references/chatgpt-plan.md)。预先固定题目、数据切点、评审方法及失败分母，先完成生成、来源审核和来源盲评材料封存，再查看后续目标。每人两次不算两人。此前的标签输入只代表重建对照。v5 单记忆臂与计算基线比较，不能称作原版双臂复现。
+普通访谈无需运行批试。[最新 8 人试验](references/pilot-20261216.md)使用 alpha.16 冻结方案，尚未证明新版有预测优势。独立验证另读[本版操作指南](references/validation-alpha16.md)、[实验结果与边界](references/results-alpha16.md)和[套餐适配器](references/chatgpt-plan.md)。预先固定题目、数据切点、评审方法及失败分母，先完成生成、来源审核和来源盲评材料封存，再查看后续目标。每人两次不算两人。此前的标签输入只代表重建对照。v5 单记忆臂与计算基线比较，不能称作原版双臂复现。
 
 仅获本批资料范围明确授权且确认费用路径后才能发起可选外部批试。只用已确认的现有套餐，不读 API Key、不充值、不走付费回退，遇额度或传输错误即停。机器复核与独立人工评审分开记录。当前没有证据证明可替代真人访谈或稳定提高未见用户预测。
 
-兼容读取 alpha.1–alpha.18 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。
+兼容读取 alpha.1–alpha.19 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。

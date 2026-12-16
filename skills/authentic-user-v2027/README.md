@@ -1,6 +1,6 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.19` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.20` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
 
 **先看一份[合成访谈](examples/interview-demo.md)**。用户谈到退改条件和付款总价，材料能支持两个关注点，但不足以判定谁排第一。脚本按引用提取历史原话，报告清楚区分当时说过的内容、AI 这次的推断、未知和建议追问。
 
@@ -11,7 +11,9 @@
 | 能否准确预测下一次评分分段 | 本地统计对照 737 人，加入原话和轨迹命中 666 人，历史众数 670 人 | 预测只按需展示，保留未知和独立基线 |
 | 能否区分本人和同行者并随记录更新 | 4 个新虚构案例，16 个受控问题在来源复核后都通过 | 这是合成工程检查，真实样本效果待验证 |
 
-详见[完整结果、反例与限制](references/results-alpha16.md)和[验证方法](references/validation-alpha16.md)。[上次完成的 8 人试验](references/pilot-20261031-decision.md)使用 alpha.13 冻结算法。alpha.16 的新 8 人只完成本地准备，没有新的真人模型试验结论。
+**[新 8 人试验](references/pilot-20261216.md)** 已按冻结的 alpha.16 完成 64 次生成和 16 批机器审核。下次评价题里，模型 16 次都选择沿用最近评分。原始选择和历史对照均命中 12 次，审核后交付 13 个类别、命中 10 次。两位后来改变评价的用户，四次都未命中。独立人工评分尚未完成。
+
+**[alpha.20 处理方式](references/evidence-first-alpha20.md)** 先看证据，再与历史对照比较。只有标签、评分或历史陈述支持的关注点转为核实线索。冲突预测被隔离，审核绑定每个候选。新规则已做离线回放，未在另一批用户上检验。另见[历史研究及局限](references/results-alpha16.md)、[操作与验证](references/validation-alpha16.md)和[前一批试验](references/pilot-20261031-decision.md)。
 
 ## 使用前
 
@@ -19,13 +21,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.19) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.20) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.19.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.20.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.19.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.20.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
@@ -64,7 +66,7 @@ python3 scripts/replay_updates.py --current-report --dir outputs/citation-demo
 cat outputs/citation-demo/A012/interview.md
 ```
 
-旧 8 人保留的 103 条判断里，42 条的不同分句用到了不同字段。新报告保留这些区别。阅读 `interview.md`，本地回查用 `review-audit.json` 的 `reviewed_sources`。底层 `answer.final.json` 保留原组件的完整选择，可能含审核未采用的候选字段。
+新 8 人保留的 177 条判断里，46 条的不同分句用到了不同字段。新报告保留这些区别。阅读 `interview.md`，本地回查用 `review-audit.json` 的 `reviewed_sources`。底层 `answer.final.json` 保留原组件的完整选择，可能含审核未采用的候选字段。
 
 ## 先查历史里出现过几次
 
@@ -122,7 +124,9 @@ python3 scripts/validation_prep.py build --profiles-dir /absolute/path/my-profil
 
 原标签—记忆双臂继续保留兼容入口，使用显式旧协议；不能将新M臂伪称标签对照或修改旧运行分母。准备不调用模型，实际取数/输入可用不代表模型效果已验证。输入与隐藏材料相互分离并保留在本地。
 
-## 冻结、回答导入与盲评
+## 早期协议的冻结、导入与盲评
+
+新 v5 试验请用[当前冻结流程](references/validation-alpha16.md)。本节保留通用导入步骤，不能将含有脚本对照的本地底稿直接交给生成模型。
 
 本地工作流工具，先核验完整输入，再生成待填写配置：
 

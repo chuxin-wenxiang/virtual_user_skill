@@ -2,9 +2,11 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.19](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.19) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.20](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.20) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
+
+In the [new eight-person trial](skills/authentic-user-v2027/references/pilot-20261216.md), all 16 raw forecasts repeated the last rating category. Ten of 16 planned forecasts were correct after review, compared with 12 for the last rating alone. The trial used frozen alpha.16 code. [Alpha.20](skills/authentic-user-v2027/references/evidence-first-alpha20.md) withholds computed controls during generation, flags unsupported preferences for follow-up and isolates conflicting estimates. Independent validation is pending.
 
 Try the offline synthetic demo from the repository root with Python 3.10 or newer.
 

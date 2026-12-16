@@ -33,6 +33,13 @@ def counts(a, terms=(), **kwargs):
 
 
 class Counts(unittest.TestCase):
+    def test_alpha19_frequency_reports_still_verify(self):
+        with TemporaryDirectory() as tmp:
+            args=(Path(tmp)/'old',ROOT/'examples/profiles','demo-rich','domestic_hotel','2026-01-01')
+            with patch.object(au,'VERSION','2027.0.0-alpha.19'):
+                fr.run('count',*args)
+            self.assertEqual(fr.run('verify',*args)['status'],'verified')
+
     def test_previous_format_is_recomputed_with_only_its_version_preserved(self):
         with TemporaryDirectory() as tmp:
             dest=Path(tmp)/'old'

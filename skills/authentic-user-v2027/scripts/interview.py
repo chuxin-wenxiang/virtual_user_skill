@@ -49,7 +49,7 @@ def initial(bundle,scope):
     return {'evidence.json':bundle,'prompt.txt':prompt,'answer.template.json':template,
             'run.json':{'workflow':'scoped-v1','version':bundle['skill_version'],'scope':scope,'model_called_by_script':False,
                         'bundle_sha256':bundle['bundle_sha256'],'prompt_sha256':vw.text_digest(prompt),
-                        'template_sha256':vw.digest(template),'schema_sha256':vw.digest(fp.schema(scope))}}
+                        'template_sha256':vw.digest(template),'schema_sha256':vw.digest(fp.guided_schema(bundle,scope))}}
 
 
 def start(output_dir,bundle,scope):
@@ -70,7 +70,8 @@ def candidate(bundle,scope,original):
                 and isinstance(original['note'],str)),
                'Unexpected interview answer fields. Use the current answer template')
     scoped,withheld=fp.enforce(original,scope,bundle['capability']['level'])
-    checked,audit=pr.precheck_bundle(bundle,scoped)
+    current=bundle['skill_version'] in fp.EVIDENCE_FIRST_VERSIONS
+    checked,audit=pr.precheck_bundle(bundle,scoped,scope=scope if current else None)
     payload=checked['wire_answer']
     _,raw_check=dp.precheck(bundle['evidence'],original['wire_answer'],bundle['capability']['level'],
                             bundle.get('industry_filter'))
@@ -88,8 +89,11 @@ def candidate(bundle,scope,original):
                  '日期可单列在时间分句，不能单独支持经历或偏好。'
                  '声称本人仍会推荐或继续给出某类评分时，在说到延续的分句本身引用匹配的同业评分。'
                  '不确定是谁的经历、谁的要求或适用时间时，按本分句的实际问题标出，不替候选改写。')
-    prompt=(policy+'\n审核结构\n'+json.dumps(dr.schema(),ensure_ascii=False)
+    prompt=(policy+'\n审核结构\n'+json.dumps(dr.bound_schema(task) if current else dr.schema(),ensure_ascii=False)
             +'\n审核任务\n'+json.dumps(task,ensure_ascii=False))
+    if current:
+        audit.update(generation_policy=dp.POLICY, review_binding=dr.BOUND_SCHEMA,
+                     raw_task_pass=not withheld and audit['precheck']['original_task_pass'])
     audit['review_prompt_sha256']=vw.text_digest(prompt)
     return {'answer.checked.json':checked,'precheck.json':audit,'review-prompt.txt':prompt}
 
