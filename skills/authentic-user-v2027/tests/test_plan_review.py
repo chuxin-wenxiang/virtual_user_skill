@@ -38,10 +38,18 @@ class PlanReviewTests(unittest.TestCase):
   self.lifecycle(False,decision.NAME,source_protocol=dr.NAME,comparison_kind=fm.vp.MEMORY_COMPARISON,decision_mixed=True)
  def test_decision_audit_rejects_tampered_component_decisions(self):
   self.lifecycle(False,decision.NAME,source_protocol=dr.NAME,comparison_kind=fm.vp.MEMORY_COMPARISON,decision_tamper=True)
- def lifecycle(self,invalid,protocol_name="field-bound-v3",review_invalid=False,batch_invalid=False,source_protocol=None,clause_invalid=False,comparison_kind=fm.vp.TAG_COMPARISON,decision_mixed=False,decision_tamper=False):
+ def test_payout_requests_are_frozen_reviewed_and_counted(self):
+  self.lifecycle(False,decision.NAME,source_protocol=dr.NAME,comparison_kind=fm.vp.MEMORY_COMPARISON,payout=True)
+ def lifecycle(self,invalid,protocol_name="field-bound-v3",review_invalid=False,batch_invalid=False,source_protocol=None,clause_invalid=False,comparison_kind=fm.vp.TAG_COMPARISON,decision_mixed=False,decision_tamper=False,payout=False):
   f=fm.ValidationWorkflowTests();f.setUp()
   try:
    root=f.root/'review-plan';root.mkdir();inputs=root/'inputs'
+   if payout:
+    from test_complaint import BACKGROUND,CLAUSE
+    for file in (f.fixture.profiles/'archives_v2027').glob('demo-*.json'):
+     profile=au.read_object(file)
+     profile['L2_attitude']['verbatims'][0]['text']=BACKGROUND+CLAUSE
+     file.write_text(json.dumps(profile))
    if protocol_name in ('atomic-bound-v4',decision.NAME):fm.vp.build(f.fixture.profiles,inputs,root/'new-judge',per_group=1,repeats=2,response_protocol=protocol_name,comparison_kind=comparison_kind)
    else:fm.vp.reframe(f.inputs,inputs)
    manifest=au.read_object(inputs/'manifest.json');protocol=au.read_object(inputs/'protocol.json');protocol['response_protocol']=protocol_name;manifest['protocol_sha256']=vw.digest(protocol)
@@ -89,6 +97,9 @@ class PlanReviewTests(unittest.TestCase):
       if 'T001' in book:wire['facts']=['T001']
       else:wire['unknowns']=['limited_history']
      if group=='complaint':wire=dict(decision.empty(),unknowns=['missing_amount','missing_complaint_compensation'])
+     if payout and group=='complaint':
+      ref=next(k for k,v in book.items() if v.get('value')==BACKGROUND+CLAUSE)
+      wire=dict(decision.empty(),summaries=[dict(text=CLAUSE,confidence='low',source_refs=[ref])])
      if group=='attitude' and context['capability']['level']=='individual_memory':wire['prediction']={'direction':'passive','reason':'仅依据所选历史评分作未校准估计。','source_refs':[ref],'confidence':'low'}
     if instructions=='synthetic' and invalid and len(counter)==1:wire['direction']='promoter'
     if not generating:wire={'reviews':[{'review_id':t['review_id'],'wire_sha256':t['wire_sha256'],'evidence_sha256':t['evidence_sha256'],'items':[]} for t in json.loads(prompt)['tasks']]}
@@ -112,6 +123,13 @@ class PlanReviewTests(unittest.TestCase):
       self.assertEqual(schema['properties'][task['review_id']],dr.bound_schema(task,batch=True))
      for row,task in zip(wire['reviews'],json.loads(prompt)['tasks']):
       row['review_version']=4;row['items']=[{'atom_index':a['atom_index'],'clauses':[{'clause_index':c['clause_index'],'role':'future_consequence' if a['kind']=='attitude_estimate' or c['clause_index']>0 else 'future_condition','premise':'grounded','scope':'within_source','inference':'bounded_hypothesis','source_refs':a['selected_refs'],'issue':'none','problem_span':'','reason':'Synthetic assembly fixture, not model validation.'} for c in a['clauses']]} for a in task['atom_bindings']]
+      if payout and 'payout_check' in task:
+       self.assertEqual(task['source_fields'][0]['value'],BACKGROUND+CLAUSE)
+       self.assertIn('payout_check',schema['properties'][task['review_id']]['required'])
+       for item in row['items']:
+        for c in item['clauses']:
+         c.update(role='historical_claim',inference='faithful_summary')
+       row['payout_check']=dict(state='payment_amount_known',amount='30元',excerpt=CLAUSE)
       if decision_mixed:
        for item,atom in zip(row['items'],task['atom_bindings']):
         if atom['kind']!='conditional_forecast':continue
@@ -167,7 +185,15 @@ class PlanReviewTests(unittest.TestCase):
     self.assertEqual(report['raw_components'],totals['components']+report['outcomes']['global_review_rejection'])
     self.assertEqual(report['final_saved'],len(calls)-int(review_invalid))
     self.assertEqual(report['forecast']['stages']['strict']['planned'],8)
-    self.assertEqual(report['questions']['Q4']['final_only_gaps'],report['questions']['Q4']['final_saved'])
+    q4=report['questions']['Q4']
+    if payout:
+     self.assertEqual((q4['reviewed_amount'],q4['reviewed_account'],q4['final_only_gaps']),(8,8,0))
+     self.assertEqual(q4['final_unresolved'],0)
+     self.assertNotIn('30元',json.dumps(report,ensure_ascii=False))
+     self.assertNotIn('580元',json.dumps(report,ensure_ascii=False))
+    else:
+     self.assertEqual(q4['final_only_gaps'],q4['final_saved'])
+     self.assertEqual(q4['raw_exact_double_abstention'],8)
     self.assertNotIn('S001',json.dumps(report))
     self.assertNotIn('F001',json.dumps(report))
     self.assertNotIn('Synthetic assembly fixture',json.dumps(report))

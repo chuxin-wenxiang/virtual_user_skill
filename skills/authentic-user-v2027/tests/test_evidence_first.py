@@ -128,11 +128,16 @@ class EvidenceFirst(unittest.TestCase):
         self.assertEqual([v['count'] for v in values],[1,1])
         self.assertNotIn('T001',self.check('frequency',wire=fixture.candidate(self.history))[0]['facts'])
 
-    def test_payout_allows_only_fields_and_gaps(self):
+    def test_alpha20_payout_allows_only_fields_and_gaps(self):
         self.w['unknowns']=['missing_amount','missing_complaint_compensation']
-        new,audit=self.check('complaint')
+        new,audit=dp.precheck(self.history,self.w,'individual_memory','rental',scope='complaint',
+                              generation=dp.FIRST_POLICY)
         self.assertEqual(new,dict(dp.empty(),facts=self.w['facts'],unknowns=self.w['unknowns']))
         self.assertFalse(audit['original_task_pass'])
+        current,report=self.check('complaint')
+        self.assertEqual(current,dict(dp.empty(),unknowns=self.w['unknowns']))
+        self.assertFalse(report['original_task_pass'])
+        self.assertEqual(len(report['fact_errors']),1)
 
     def test_missing_stat_is_a_gap_never_a_silent_completion(self):
         spec=dp.generation_schema('frequency','facts_only',has_stat=True)['properties']

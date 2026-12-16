@@ -27,7 +27,7 @@ def audited(bundle, original, review, final, scope=None):
     scoped, withheld = (fp.enforce(original,scope,bundle['capability']['level']) if scope else (original,[]))
     checked, log = pr.precheck_bundle(bundle, scoped, scope=scope if bundle['skill_version'] in fp.EVIDENCE_FIRST_VERSIONS else None)
     require(checked['protocol_version']==5,'Only decision-bound-v5 is supported')
-    wire, trace = sources.assess(bundle,checked['wire_answer'],review)
+    wire, trace = sources.assess(bundle,checked['wire_answer'],review,scope=scope)
     result = au.render_bound_answer(bundle, {'bundle_sha256':bundle['bundle_sha256'],
         'answer_mode':original['answer_mode'],'wire_answer':wire})
     require(au.canonical(final)==au.canonical(result),'Supplied final answer differs from source review')
@@ -36,6 +36,8 @@ def audited(bundle, original, review, final, scope=None):
 
 def follow_up(scope, wire, depth):
     """Neutral interview guide. Do not feed these questions back as source material."""
+    if scope=='complaint':
+        return '你记得当时是怎么处理的吗？如果有款项，分别是什么用途，哪些已经实际收到？'
     if depth in ('insufficient','facts_only'):
         return '能否讲讲你最近一次相关经历？当时发生了什么，哪些细节让你印象最深？'
     if scope=='priority':
@@ -68,8 +70,16 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
     lines=['# 模拟访谈 · 研究预览','', '**问题**　'+plain(bundle['question']),'',
            '这是 AI 根据所选历史资料作出的模拟。原话属于历史自述，推断尚待本人确认。']
     depth = bundle['capability']
+    payout=pre['trace'].get('reviewed_payout')
+    if scope=='complaint':
+        lines.extend(['','本题只核对投诉、是否实际获赔和金额。退款、押金和申请金额均不能证明获赔。'])
+        if payout:
+            lines.extend(['','历史自述仍须本人确认。页面仅摘录审核选定的完整语句，完整字段留在本地供回查。'])
     limit = {'insufficient':'无可用记录，只能说明未知。','facts_only':'仅能列出历史字段，不能模拟个人判断。',
              'limited_attitude':'资料有限，只能尝试有条件的解释。','individual_memory':'这些记录仍不足以代表完整经历。'}
+    if scope=='complaint':
+        limit.update(facts_only='缺少直接原话，不能确认获赔或具体金额。',
+                     limited_attitude='资料有限，只核对本人对这件事的自述。')
     when = ('仅使用北京时间 '+plain(au.date_value(bundle['cutoff_exclusive']).isoformat(sep=' ').removesuffix('+08:00'))+' 之前的资料。') if bundle.get('cutoff_exclusive') else ''
     lines += ['', when+'选中 '+str(depth['survey_records'])+' 条调查记录和 '+str(depth['verbatim_records'])+' 条有效原话。'+limit[depth['level']]]
     if bundle['skill_version'] in fp.WINDOW_VERSIONS:
@@ -129,6 +139,10 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
     # An explicit historical ranking can coexist with uncertainty about the current decision.
     phrasing={'no_clear_priority':'仅凭所选资料，无法确认本人这次会把什么放在第一位。',
               'source_scope_boundary':'所选来源不足以确认相关经历或结果。未确认不等于未发生。'}
+    if scope=='complaint':
+        phrasing.update(missing_complaint_compensation='本次材料不足以确认本人投诉后实际获得赔付。',
+                        missing_amount='本次材料不足以确认实际收到的赔付金额。',
+                        source_scope_boundary='本次未取得可交付的投诉获赔判断。获赔情况和金额均待核实。')
     unknowns=[phrasing.get(k,dp.UNKNOWN[k]) for k in wire['unknowns']
               if include_attitude or k!='no_supported_estimate']
     if scope=='priority' and len(wire['hypotheses'])==len(leads) and 'no_clear_priority' not in wire['unknowns']:
@@ -157,6 +171,10 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
         name={'date':'日期','score':'评分','text':'原话','tags':'标签'}[field['field']]
         source=('调查' if row['kind']=='survey' else '原话记录的')+name if field['field']!='text' else name
         value='、'.join(map(plain,field['value'])) if field['field']=='tags' else plain(field['value'])
+        if scope=='complaint':
+            require(payout and ref==payout['source_ref'],'Missing reviewed payout excerpt')
+            source='原话摘录'
+            value=plain(payout['excerpt'])
         when=plain(au.date_value(row['date']).isoformat(sep=' ').removesuffix('+08:00'))
         fields.append('**'+ref+'**　'+row['id']+' · '+when+' · '+au.INDUSTRIES[row['industry']]+
                       ' · '+source+'　'+value)
@@ -183,7 +201,8 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
             audit.append('保留判断中有 '+str(extras)+' 处候选引用未被对应审核使用，已从该判断的标注中移除')
         gaps=sum(e.get('stage')=='reviewed_refs' for e in pre['trace']['review_contract_errors'])
         if gaps:
-            audit.append('其中 '+str(gaps)+' 条待复核判断的实际引用未满足字段要求')
+            audit.append('请核对本人、实际收款、原句和金额。核对前不展示该项' if scope=='complaint' else
+                         '其中 '+str(gaps)+' 条待复核判断的实际引用未满足字段要求')
     lines.extend(['','---','', '审核记录　'+'，'.join(audit)+'。以上处理数量不能证明判断正确。'])
     if counts['review_pending']:
         lines.extend(['','**审核尚未完成，待复核部分已隔离。**'])

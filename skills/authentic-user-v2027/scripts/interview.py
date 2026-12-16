@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 
 import authentic_user as au
 import decision_protocol as dp
@@ -81,7 +82,8 @@ def candidate(bundle,scope,original):
     # Keep the original and scoped hashes unambiguous in the audit journal.
     audit['after_scope_wire_sha256']=audit.pop('original_wire_sha256')
     audit['original_wire_sha256']=vw.digest(original['wire_answer'])
-    task=dr.outbound_task(bundle['evidence'],payload,bundle['capability']['level'],bundle.get('industry_filter'))
+    task=dr.outbound_task(bundle['evidence'],payload,bundle['capability']['level'],bundle.get('industry_filter'),
+                          payout=scope=='complaint')
     task['question']=bundle['question']
     policy=dr.INSTRUCTIONS
     if bundle['skill_version'] in fp.CITATION_VERSIONS:
@@ -92,14 +94,14 @@ def candidate(bundle,scope,original):
     prompt=(policy+'\n审核结构\n'+json.dumps(dr.bound_schema(task) if current else dr.schema(),ensure_ascii=False)
             +'\n审核任务\n'+json.dumps(task,ensure_ascii=False))
     if current:
-        audit.update(generation_policy=dp.POLICY, review_binding=dr.BOUND_SCHEMA,
+        audit.update(generation_policy=dp.version_policy(bundle['skill_version']), review_binding=dr.BOUND_SCHEMA,
                      raw_task_pass=not withheld and audit['precheck']['original_task_pass'])
     audit['review_prompt_sha256']=vw.text_digest(prompt)
     return {'answer.checked.json':checked,'precheck.json':audit,'review-prompt.txt':prompt}
 
 
 def delivered(bundle,scope,original,checked,review):
-    wire, trace = sources.assess(bundle,checked['wire_answer'],review)
+    wire, trace = sources.assess(bundle,checked['wire_answer'],review,scope=scope)
     bound={'bundle_sha256':bundle['bundle_sha256'],'answer_mode':original['answer_mode'],'wire_answer':wire}
     final=au.render_bound_answer(bundle,bound)
     vw.require(au.check_answer(bundle,final)['ok'],'Final mechanical checks failed')
@@ -136,6 +138,13 @@ def step(output_dir,action):
             'scope':scope,'read':'interview.md','counts':counts,'semantic_accuracy_certified':False}
 
 
+def default_scope(question):
+    """Conservative shortcut for explicit payout questions, never inspecting profile data."""
+    if re.search(r'赔付|赔偿|获赔|投诉.{0,24}(?:赔|补偿)|(?:赔|补偿)(?:了我|给我|了)?多少',question):
+        return 'complaint'
+    return 'experience'
+
+
 def main(argv=None):
     args=argparse.ArgumentParser(description=__doc__)
     commands=args.add_subparsers(dest='action',required=True)
@@ -148,7 +157,8 @@ def main(argv=None):
             p.add_argument('--question',required=True)
             p.add_argument('--industry',choices=sorted(au.INDUSTRIES))
             p.add_argument('--cutoff')
-            p.add_argument('--scope',choices=fp.SCOPES,default='experience')
+            p.add_argument('--scope',choices=fp.SCOPES,
+                           help='Use complaint for actual complaint payouts. Omitted scope recognizes common Chinese payout phrases, otherwise experience.')
     cmd=args.parse_args(argv)
     try:
         if cmd.action=='demo':
@@ -168,7 +178,7 @@ def main(argv=None):
         elif cmd.action=='start':
             bundle=au.prepare(au.resolve_root(cmd.profiles_dir),cmd.buyer_id,cmd.question,
                               cutoff=cmd.cutoff,industry=cmd.industry)
-            result=start(cmd.dir,bundle,cmd.scope)
+            result=start(cmd.dir,bundle,cmd.scope or default_scope(cmd.question))
         else:
             result=step(cmd.dir,cmd.action)
         print(json.dumps(result,ensure_ascii=False))

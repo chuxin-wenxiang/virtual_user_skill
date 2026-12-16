@@ -51,9 +51,9 @@ def batch_schema(protocol="field-bound-v3"):
 def precheck_task(run, payload, wire):
     c=payload['user_context']
     policy=run['model_config']['transport'].get('generation_policy')
-    scope=decision_protocol.TASKS[payload['question_id']] if policy==decision_protocol.POLICY else None
+    scope=decision_protocol.TASKS[payload['question_id']] if policy in decision_protocol.POLICIES else None
     return decision_protocol.precheck(c['evidence'],wire,c.get('capability',{}).get('level'),
-                                      c.get('target_industry'),scope=scope)
+                                      c.get('target_industry'),scope=scope,generation=policy)
 
 
 def request_schema(run, batch):
@@ -106,11 +106,13 @@ def outbound_tasks(batch, protocol):
     return [{k:v for k,v in task.items() if k not in ('evidence','selected_fields','precheck','original_wire_sha256')} for task in batch]
 
 
-def derive(evidence, wire, review, run, level=None, industry=None):
+def derive(evidence, wire, review, run, level=None, industry=None, *, scope=None):
     ap, ar = protocols(run)
     if ap is decision_protocol:
-        if run['model_config']['transport'].get('generation_policy')==ap.POLICY:
-            final,trace=ar.assess(evidence,wire,review,level,industry)
+        policy=run['model_config']['transport'].get('generation_policy')
+        if policy in ap.POLICIES:
+            final,trace=ar.assess(evidence,wire,review,level,industry,
+                                  payout=policy==ap.POLICY and scope=='complaint')
             return {'answer':ap.render(evidence,final,level,industry), **trace}
         errors=[];policy=[];decisions=[]
         final=ar.apply(evidence,wire,review,errors,policy,level,industry,decisions)
@@ -187,9 +189,13 @@ def precheck_bundle(bundle, answer, *, scope=None):
     au.validate_bundle(bundle)
     vw.require(answer.get('bundle_sha256') == bundle['bundle_sha256'], 'Precheck answer belongs to another bundle')
     wire = answer.get('wire_answer')
-    if scope is None and bundle['skill_version']==au.VERSION:
+    if scope is None and bundle['skill_version'] in au.EVIDENCE_FIRST_VERSIONS:
         scope='general'
-    filtered, log = decision_protocol.precheck(bundle['evidence'],wire,bundle['capability']['level'],bundle.get('industry_filter'),scope=scope) if isinstance(wire,dict) and wire.get('protocol_version')==5 else precheck(bundle['evidence'], wire, bundle['capability']['level'])
+    if isinstance(wire,dict) and wire.get('protocol_version')==5:
+        filtered,log=decision_protocol.precheck(bundle['evidence'],wire,bundle['capability']['level'],
+                    bundle.get('industry_filter'),scope=scope,generation=decision_protocol.version_policy(bundle['skill_version']))
+    else:
+        filtered,log=precheck(bundle['evidence'], wire, bundle['capability']['level'])
     rendered = au.render_bound_answer(bundle, {'bundle_sha256':bundle['bundle_sha256'], 'answer_mode':answer.get('answer_mode'), 'wire_answer':filtered})
     return rendered, {'origin':'deterministic_precheck_withdrawal', 'bundle_sha256':bundle['bundle_sha256'], 'original_wire_sha256':ar.digest(wire), 'filtered_wire_sha256':ar.digest(filtered), 'precheck':log}
 
@@ -204,7 +210,8 @@ def candidates(root,calls,prompts,run):
             if ap is decision_protocol:
                 context=payload['user_context']
                 candidate,log=precheck_task(run, payload, wire)
-                task=ar.task(context['evidence'],candidate,context.get('capability',{}).get('level'),context.get('target_industry'))
+                task=ar.task(context['evidence'],candidate,context.get('capability',{}).get('level'),context.get('target_industry'),
+                             payout=log.get('scope')=='complaint' and log.get('generation_policy')==ap.POLICY)
                 task.update(original_wire_sha256=ar.digest(wire),precheck=log)
             elif ap is atomic_protocol:
                 candidate, log = precheck(payload['user_context']['evidence'], wire, payload['user_context'].get('capability',{}).get('level'))
@@ -268,7 +275,8 @@ def execute(run_dir,credential_dir,consent_file,phase_config=None):
             for row in rows:
                 rid=row.get('review_id');vw.require(rid in expected and rid not in seen,'Unknown or duplicate review ID');seen.add(rid)
                 assessment={k:v for k,v in row.items() if k!='review_id'};task=expected[rid]
-                try:derived=derive(task['evidence'],task['candidate'],assessment,run,task.get('capability_level'),task.get('target_industry'))
+                try:derived=derive(task['evidence'],task['candidate'],assessment,run,task.get('capability_level'),task.get('target_industry'),
+                                   scope=task.get('precheck',{}).get('scope'))
                 except ap.ProtocolError as exc:
                     cid=by_review[rid]['call_id']
                     vw.save(dest/(cid+'.review-rejected.json'),{'call_id':cid,'review_id':rid,'origin':'global_assessment_contract_rejection','candidate_sha256':task['wire_sha256'],'raw_assessment_sha256':ar.digest(assessment),'error':str(exc),'batch':bid})
@@ -331,7 +339,8 @@ def audit(run_dir):
                 vw.require(task['original_wire_sha256']==ar.digest(source) and task['precheck']==log, 'Precheck differs from original strict candidate')
             vw.require(task['candidate']==candidate and task['evidence']==evidence and task['wire_sha256']==ar.digest(candidate) and task['evidence_sha256']==ar.digest(evidence),'Review task differs from original or deterministic withdrawal')
             assessment={k:v for k,v in by_id[task['review_id']].items() if k!='review_id'}
-            try:expected=derive(evidence,candidate,assessment,run,task.get('capability_level'),task.get('target_industry'))
+            try:expected=derive(evidence,candidate,assessment,run,task.get('capability_level'),task.get('target_industry'),
+                                scope=task.get('precheck',{}).get('scope'))
             except ap.ProtocolError as exc:
                 rejected_review={'call_id':cid,'review_id':task['review_id'],'origin':'global_assessment_contract_rejection','candidate_sha256':task['wire_sha256'],'raw_assessment_sha256':ar.digest(assessment),'error':str(exc),'batch':bid}
                 vw.require(cid in review_rejections and au.read_object(dest/(cid+'.review-rejected.json'))==rejected_review, 'Rejected review differs from raw response')

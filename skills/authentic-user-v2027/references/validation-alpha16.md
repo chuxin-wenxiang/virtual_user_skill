@@ -45,7 +45,7 @@ python3 scripts/interview.py verify --dir "$D/one"
 cat "$D/one/interview.md"
 ```
 
-`experience` 讨论经历，`priority` 讨论取舍，两者会隔离多余的态度估计。`attitude` 才允许在证据充分时估计推荐类别。查看 `precheck.json` 中的原始结构和题型范围，`review-audit.json` 中的每条处置，以及 `answer.final.json` 中保留的内容。`pending` 退出码为 2，说明仍有待审内容。校验通过只说明派生文件与输入一致。删除原件后重录、反复生成直至通过都会破坏可追溯性。
+`experience` 讨论一般经历，`complaint` 专门核对本人投诉后是否获赔及金额，`priority` 讨论取舍。三者都隔离多余的态度估计。`attitude` 才允许在证据充分时估计推荐类别。查看 `precheck.json` 中的原始结构和题型范围，`review-audit.json` 中的每条处置，以及 `answer.final.json` 中保留的内容。`pending` 退出码为 2，说明仍有待审内容。校验通过只说明派生文件与输入一致。删除原件后重录、反复生成直至通过都会破坏可追溯性。
 
 ## 2. 生成四组合成检查题
 
@@ -86,7 +86,7 @@ python3 scripts/update_challenge.py score --directory "$D/change"
 
 ## 3. 可选的八人单记忆臂验证
 
-这是冻结的 `decision-bound-v5` 批试。四个问题、每人每题两次，合计 64 个生成位置，机器核源每批最多 4 份，至多 16 批。[已完成的新 8 人试验](pilot-20261216.md)沿用 alpha.16，生成输入含同业对照。[alpha.20 规则](evidence-first-alpha20.md)只在本地保留对照，生成时剔除预先计算的基线，按题目和资料档位绑定输出。生成前固定取样、协议、模型、审核方式和指标，保留原始失败。
+这是冻结的 `decision-bound-v5` 批试。四个问题、每人每题两次，合计 64 个生成位置，机器核源每批最多 4 份，至多 16 批。[已完成的新 8 人试验](pilot-20261216.md)沿用 alpha.16，生成输入含同业对照。[alpha.20 规则](evidence-first-alpha20.md)只在本地保留对照，生成时剔除预先计算的基线，按题目和资料档位绑定输出。[alpha.21 的 Q4](complaint-alpha21.md)改用单条历史自述和专用核对项。生成前固定取样、协议、模型、审核方式和指标，保留原始失败。
 
 ### 仅在本地准备
 

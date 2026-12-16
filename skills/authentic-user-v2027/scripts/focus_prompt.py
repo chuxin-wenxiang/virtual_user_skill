@@ -13,7 +13,7 @@ from validation_workflow import require
 # The sealed synthetic sets include the original Skill version in their input hash.
 CHALLENGE_VERSION = '2027.0.0-alpha.16'
 WINDOW_VERSION = '2027.0.0-alpha.17'
-EVIDENCE_FIRST_VERSIONS = {au.VERSION}
+EVIDENCE_FIRST_VERSIONS = au.EVIDENCE_FIRST_VERSIONS
 CITATION_VERSIONS = EVIDENCE_FIRST_VERSIONS | {'2027.0.0-alpha.18','2027.0.0-alpha.19'}
 WINDOW_VERSIONS = CITATION_VERSIONS | {WINDOW_VERSION}
 GUIDED_VERSIONS = WINDOW_VERSIONS | {CHALLENGE_VERSION}
@@ -44,7 +44,7 @@ def render(bundle):
     return INSTRUCTIONS+'\n'+au.render_prompt(bundle)
 
 
-SCOPES = ('experience', 'priority', 'attitude')
+SCOPES = ('experience', 'priority', 'attitude', 'complaint')
 
 
 def schema(scope):
@@ -84,7 +84,7 @@ hypotheses 至多两条独立的低置信解释。reactions 只在问题有关�
 
 def guided_schema(bundle, scope):
     if bundle['skill_version'] in EVIDENCE_FIRST_VERSIONS:
-        return dp.generation_schema(scope, bundle['capability']['level'])
+        return dp.generation_schema(scope, bundle['capability']['level'],policy=dp.version_policy(bundle['skill_version']))
     return schema(scope)
 
 
@@ -94,7 +94,7 @@ def evidence_first(bundle, scope):
     level = bundle['capability']['level']
     # Keep the complete signed bundle on disk. Do not cue a specific forecast.
     shown = {k:v for k,v in bundle.items() if k!='derived_summary'}
-    return (dp.generation_policy(scope,level)
+    return (dp.generation_policy(scope,level,policy=dp.version_policy(bundle['skill_version']))
             + '\n输出一个绑定包，含 bundle_sha256、answer_mode、wire_answer。按档位使用 simulation、facts_summary 或 insufficient_evidence。wire_answer 结构如下。\n'
             + json.dumps(guided_schema(bundle,scope),ensure_ascii=False,indent=2)
             + '\n来源目录\n'+json.dumps(sr.catalogue(bundle['evidence']),ensure_ascii=False)
@@ -104,6 +104,8 @@ def evidence_first(bundle, scope):
 
 def guided(bundle, scope):
     """Host entry point. Keep scoped() for replay of the earlier speaker-swap test."""
+    require(scope!='complaint' or bundle['skill_version']==au.VERSION,
+            'Rebuild a current bundle for a scoped complaint interview')
     if bundle['skill_version'] in EVIDENCE_FIRST_VERSIONS:
         require(scope in SCOPES, 'Choose an explicit interview scope')
         return evidence_first(bundle,scope)

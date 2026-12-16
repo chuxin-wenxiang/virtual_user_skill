@@ -15,8 +15,8 @@ import source_registry as sr
 from validation_workflow import digest, new_dir, require, save, text_digest
 
 ROOT = Path(__file__).resolve().parents[1]
-GROUPS = {'priority':'hypotheses','experience':'summaries','attitude':'prediction'}
-NAMES = {'priority':'首条关注点','experience':'首条历史概括','attitude':'推荐类别估计'}
+GROUPS = {'priority':'hypotheses','experience':'summaries','attitude':'prediction','complaint':'summaries'}
+NAMES = {'priority':'首条关注点','experience':'首条历史概括','attitude':'推荐类别估计','complaint':'投诉处理自述'}
 RELATIONS = {
     'unavailable':'至少一轮没有可比判断',
     'neither':'两轮都没有引用原话',
@@ -112,6 +112,8 @@ def extract(run):
     else:
         require(first!='kept', 'Original retained candidate missing')
     extra={}
+    if scope=='complaint' and comparison:
+        extra['payout']=audit['reviewed_payout']
     if 'raw_task_pass' in pre:
         extra['original_task_pass']=pre['raw_task_pass']
     if scope=='attitude' and 'forecast_basis' in audit:
@@ -144,7 +146,11 @@ def compare(left, right):
     scope = left['run']['scope']
     quotes = relation(x,y)
     direction = ('unavailable' if not both else 'same' if x['direction']==y['direction'] else 'different')
-    return {'protocol':'guided-repeat-v1','scope':scope,'bundle_sha256':left['run']['bundle_sha256'],
+    extra={}
+    if scope=='complaint':
+        extra['same_payout_excerpt']=a['payout']['excerpt']==b['payout']['excerpt'] if both else None
+        extra['same_payout_state']=a['payout']['state']==b['payout']['state'] if both else None
+    return {**extra,'protocol':'guided-repeat-v1','scope':scope,'bundle_sha256':left['run']['bundle_sha256'],
             'input_skill_version':left['run']['version'],'rounds':[a,b],
             'same_original_wire':it.equal(left['answer']['wire_answer'],right['answer']['wire_answer']),
             'same_review':a['review_sha256']==b['review_sha256'],
@@ -202,18 +208,28 @@ def render(report, bundle):
             source = '原第 '+str(answer['original_position'])+' 条'
             if answer['original_position']>1:
                 source+='递补'
-            selected.update(answer['quote_refs'])
+            if scope!='complaint':
+                selected.update(answer['quote_refs'])
             lines.append('- '+source+'　'+plain(answer['text']))
+            if scope=='complaint':
+                lines.append('- 本轮原话摘录　'+plain(item['payout']['excerpt']))
             lines.append('- 审核引用'+mark(answer['reviewed_refs'])+'。每个分句的依据见本轮访谈。')
-        else:
+        elif scope!='complaint':
             lines.append('- 本轮没有可交付的'+NAMES[scope]+'。')
         if 'forecast_basis' in item:
             lines.append('- '+comparison_note(item['forecast_basis']))
         if item['fact_refs']:
             lines.append('- 单独列出的历史字段或统计为 '+mark(item['fact_refs'])+'。')
-        if item['unknowns']:
+        if scope=='complaint' and not answer:
+            lines.append('- 本轮没有可交付的投诉处理自述。无法确认获赔情况与金额。')
+        elif item['unknowns']:
             lines.append('- 仍未知　'+' '.join(plain(dp.UNKNOWN[k]) for k in item['unknowns']))
     lines.extend(['','## 两轮差异','', '- '+RELATIONS[report['delivered_quote_relation']]+'。'])
+    if scope=='complaint' and report['same_payout_excerpt'] is not None:
+        lines.append('- 两轮采用的完整语句'+('相同' if report['same_payout_excerpt'] else '不同')+
+                     '。即使字段相同，也要分开核实实际获赔和金额。')
+        if not report['same_payout_state']:
+            lines.append('- 两轮对获赔或金额的判断不同。请回查完整记录，不取多数或自动补全。')
     if report['same_delivered_wording'] is not None:
         x,y = [set(r['delivered']['quote_refs']) for r in report['rounds']]
         for prefix,refs in (('共同引用',x&y),('仅第一轮引用',x-y),('仅第二轮引用',y-x)):
@@ -239,6 +255,7 @@ def render(report, bundle):
             when = au.date_value(row['date']).date().isoformat()
             lines.append('- **'+ref+'**　'+when+' · '+au.INDUSTRIES[row['industry']]+'　'+plain(field['value']))
     question = {'priority':'能回忆一次实际做选择的经历吗？当时先比较了什么，今天会怎样考虑？',
+                'complaint':'当时是怎么处理的？如果有款项，分别是什么用途，哪些已经实际收到？',
                 'experience':'可以讲讲当时发生了什么吗？哪些是自己经历的，哪些是听别人说的？',
                 'attitude':'今天如果有人问你会不会推荐，你会怎么回答？什么情况会让你改变看法？'}
     lines.extend(['','## 请本人核实','',question[scope],'',

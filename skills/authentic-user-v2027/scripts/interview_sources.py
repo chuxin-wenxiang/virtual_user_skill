@@ -9,11 +9,11 @@ _check_subset = dr._check_subset
 CONTINUATION = dr.CONTINUATION
 
 
-def assess(bundle, checked, review):
+def assess(bundle, checked, review, *, scope=None):
     version = bundle['skill_version']
     return dr.assess(bundle['evidence'], checked, review, bundle['capability']['level'],
                      bundle.get('industry_filter'), citations=version in fp.CITATION_VERSIONS,
-                     evidence_first=version in fp.EVIDENCE_FIRST_VERSIONS)
+                     evidence_first=version in fp.EVIDENCE_FIRST_VERSIONS, payout=scope=='complaint')
 
 
 def probes(links, book, rows):

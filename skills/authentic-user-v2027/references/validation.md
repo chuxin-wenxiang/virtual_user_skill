@@ -2,7 +2,7 @@
 
 alpha.17 的[历史频次复核](frequency-alpha17.md)使用旧样本独立重算。它没有增加真人模型调用或独立留出样本，也不改变既有试验的基线及评分。
 
-新 v5 批次请先读[alpha.20 规则](evidence-first-alpha20.md)、[新 8 人试验结果](pilot-20261216.md)、[当前验证指南](validation-alpha16.md)与[结果和局限](results-alpha16.md)。单人访谈、原始判断盲评、单记忆臂核源和历史统计对照各有独立的输入与分母。下文保留早期流程用于复核。
+新 v5 批次请先读[alpha.21 的 Q4 核对](complaint-alpha21.md)、[alpha.20 规则](evidence-first-alpha20.md)、[新 8 人试验结果](pilot-20261216.md)、[当前验证指南](validation-alpha16.md)与[结果和局限](results-alpha16.md)。单人访谈、原始判断盲评、单记忆臂核源和历史统计对照各有独立的输入与分母。下文保留早期流程用于复核。
 
 `scripts/validation_prep.py` 将真实档案变成可重复检查的时间切分材料，不调用模型，不生成评分，不包含模拟效果结论。
 

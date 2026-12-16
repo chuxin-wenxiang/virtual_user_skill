@@ -145,10 +145,20 @@ def diagnostic(run_dir, judge_dir, deck=None, *, model_phases_ended=False):
             n['first_replaced_by_later']+=bool(final and final['hypotheses'] and
                 states.get((cid,('hypotheses',0)))!='kept')
         if q=='Q4':
-            for stage,answer in (('raw',w),('final',final)):
+            for stage,answer in (('raw',w),('precheck',candidate),('final',final)):
                 both=bool(answer and {'missing_complaint_compensation','missing_amount'}<=set(answer['unknowns']))
                 n[stage+'_both_gaps']+=both
                 n[stage+'_only_gaps']+=bool(both and not answer['facts'] and not sb.components(answer))
+                n[stage+'_answers_with_standalone_fields']+=bool(answer and answer['facts'])
+                n[stage+'_standalone_fields']+=len(answer['facts']) if answer else 0
+            # Never credit a script-created fallback or a withheld claim as a model's abstention.
+            n['raw_exact_double_abstention']+=bool(not w['facts'] and not sb.components(w) and
+                len(w['unknowns'])==2 and set(w['unknowns'])==set(dp.COMPLAINT_GAPS))
+            n['incomplete_after_precheck']+=bool(task and task['precheck'].get('incomplete_complaint_answer'))
+            n['reviewed_account']+=bool(result and result.get('reviewed_payout'))
+            n['reviewed_amount']+=bool(result and result.get('reviewed_payout',{}).get('amount'))
+            n['final_unresolved']+=bool(final and not final['summaries'] and
+                final['unknowns']==['source_scope_boundary'])
         if not result:
             continue
         vw.check_common_answer(payload,result['answer'],dp.NAME)

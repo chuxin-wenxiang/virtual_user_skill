@@ -1,6 +1,6 @@
 # 可选：使用现有 ChatGPT 套餐执行试验
 
-[alpha.20 的 v5 批试](evidence-first-alpha20.md)请按[当前验证指南](validation-alpha16.md)生成配置和 19 份源码快照。本文后面的早期 JSON 样例及旧版 schema 仅用于复核历史运行。
+[当前 v5 批试](evidence-first-alpha20.md)已更新 [Q4 核对与协议](complaint-alpha21.md)，请按[当前验证指南](validation-alpha16.md)生成配置和 19 份源码快照。本文后面的早期 JSON 样例及旧版 schema 仅用于复核历史运行。
 
 开始前核对[官方套餐说明](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)和当前账号的[用量设置](https://chatgpt.com/settings/usage)。若要求零额外支出，需确认用量覆盖、超限使用积分和自动充值均关闭，并留意组织设置。仅凭脚本没有付费回退或拿到成功响应无法证明账号费用状态。无法确认就停止外部请求。
 

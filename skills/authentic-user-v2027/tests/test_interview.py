@@ -158,12 +158,15 @@ class Interview(unittest.TestCase):
         original['wire_answer'].update(facts=['F001'],unknowns=['missing_complaint_compensation','missing_amount'])
         vw.save(self.d/'answer.json',original)
         it.step(self.d,'review')
+        checked=au.read_object(self.d/'answer.checked.json')['wire_answer']
+        self.assertEqual(checked['facts'],[])
         vw.save(self.d/'review.json',dict(review_version=4,evidence_sha256=vw.digest(b['evidence']),
-                                         wire_sha256=vw.digest(original['wire_answer']),items=[]))
+                                         wire_sha256=vw.digest(checked),items=[]))
         it.step(self.d,'finish')
         self.assertEqual(it.step(self.d,'verify')['status'],'verified')
         body=(self.d/'interview.md').read_text()
-        for text in ('1/6 条可用记录','不能据此认定投诉成功','F001','不足以确认具体金额'):
+        self.assertNotIn('F001',body)
+        for text in ('1/6 条可用记录','1 个事实字段','不足以确认具体金额'):
             self.assertIn(text,body)
 
     def test_unlinked_history_in_facts_only_mode_has_no_forecast(self):

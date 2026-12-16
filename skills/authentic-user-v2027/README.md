@@ -1,6 +1,6 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.20` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.21` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
 
 **先看一份[合成访谈](examples/interview-demo.md)**。用户谈到退改条件和付款总价，材料能支持两个关注点，但不足以判定谁排第一。脚本按引用提取历史原话，报告清楚区分当时说过的内容、AI 这次的推断、未知和建议追问。
 
@@ -15,19 +15,21 @@
 
 **[alpha.20 处理方式](references/evidence-first-alpha20.md)** 先看证据，再与历史对照比较。只有标签、评分或历史陈述支持的关注点转为核实线索。冲突预测被隔离，审核绑定每个候选。新规则已做离线回放，未在另一批用户上检验。另见[历史研究及局限](references/results-alpha16.md)、[操作与验证](references/validation-alpha16.md)和[前一批试验](references/pilot-20261031-decision.md)。
 
+**[alpha.21 投诉赔付核对](references/complaint-alpha21.md)** 将实际收款与投诉、退款、承诺分开。只有经逐句复核并能回到同一句自述的金额才展示。比如[合成访谈](examples/complaint-demo.md)只显示获赔的 30 元，原字段中另一笔 580 元房费留在本地供核查。严格条件会把部分真实表述留待人工复核。
+
 ## 使用前
 
 需要 Python 3.10+。常规访谈无第三方 Python 依赖，无需另购 API Key，模型生成和复核均消耗所选宿主用量。软件不附真实用户数据。使用前应确认数据授权和宿主处理范围。
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.20) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.21) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.20.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.21.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.20.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.21.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
@@ -83,7 +85,7 @@ cat outputs/frequency-demo/frequency.md
 
 在安装后的宿主新会话中可直接说「使用 $authentic-user-v2027，根据授权档案里指定用户在 2026 年 1 月 1 日以前的酒店记录，模拟下次预订最在意的条件，给出证据和建议追问。」换成实际的授权用户 ID 和适用行业。详情见 [SKILL.md](SKILL.md)。
 
-脚本模式下，下面每一步都在同一私有目录进行。选择 `experience` 问经历，选 `priority` 问具体关注点。只有明确要求预测下一次同业评价时才选 `attitude`。使用与本次访谈匹配的新目录。
+脚本模式下，下面每一步都在同一私有目录进行。选择 `experience` 问一般经历，`complaint` 核对投诉获赔及实际金额，`priority` 问具体关注点。只有明确要求预测下一次同业评价时才选 `attitude`。使用与本次访谈匹配的新目录。
 
 ```bash
 D="$(mktemp -d)/interview"

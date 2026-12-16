@@ -33,10 +33,16 @@ def bound_schema(task, *, batch=False):
     if 'atom_bindings' in task:
         n=len(task['atom_bindings'])
         spec['properties']['items'].update(minItems=n,maxItems=n)
+    if p.PAYOUT_REVIEW_KEY in task:
+        fields={'state':{'type':'string','enum':[*p.PAYOUT_STATES,'rejected']},
+                'excerpt':{'type':'string'},'amount':{'type':'string'}}
+        spec['properties'][p.PAYOUT_REVIEW_KEY]={'type':'object','properties':fields,
+                                                 'required':list(fields),'additionalProperties':False}
+        spec['required'].append(p.PAYOUT_REVIEW_KEY)
     return spec
 
 
-def task(evidence,wire,level=None,industry=None):
+def task(evidence,wire,level=None,industry=None,*,payout=False):
     atoms=p.units(evidence,wire,level,industry);book=sr.lookup(evidence);rows={r['id']:r for r in evidence}
     refs=list(dict.fromkeys(a['ref'] for atom in atoms for a in atom['anchors']))
     fields=[copy.deepcopy(book[r])|{'recorded_date':rows[book[r]['evidence_id']].get('date')} for r in refs]
@@ -45,7 +51,11 @@ def task(evidence,wire,level=None,industry=None):
         if ref.startswith('F'):by_record[item['evidence_id']][item['field']]=ref
     field_index={'columns':['evidence_id','record_kind','recorded_date','industry','field_refs'],
                  'records':[[rid,row['kind'],row.get('date'),row.get('industry'),by_record[rid]] for rid,row in rows.items()]}
-    return {'review_protocol':NAME,'evidence_sha256':digest(evidence),'wire_sha256':digest(wire),
+    extra={}
+    if payout and wire['summaries']:
+        p.payout_source(wire['summaries'][0],book)
+        extra[p.PAYOUT_REVIEW_KEY]=p.COMPLAINT_REVIEW
+    return {**extra,'review_protocol':NAME,'evidence_sha256':digest(evidence),'wire_sha256':digest(wire),
             'evidence':evidence,'candidate':wire,'source_fields':fields,
             'visible_field_index':field_index,
             'nps_category_rule':{'promoter':[9,10],'passive':[7,8],'detractor':list(range(7))},
@@ -60,8 +70,8 @@ def task(evidence,wire,level=None,industry=None):
             'context_rule':'Dates describe source chronology, not event identity or causality. Review an estimate as uncalibrated future inference, not as an already observed outcome.'}
 
 
-def outbound_task(evidence,wire,level=None,industry=None):
-    return {k:v for k,v in task(evidence,wire,level,industry).items() if k!='evidence'}
+def outbound_task(evidence,wire,level=None,industry=None,*,payout=False):
+    return {k:v for k,v in task(evidence,wire,level,industry,payout=payout).items() if k!='evidence'}
 
 
 def apply(evidence,wire,review,contract_errors=None,policy_withdrawals=None,level=None,industry=None,decisions=None):
@@ -164,9 +174,111 @@ def classify_support(link, book):
                 reviewed_text_refs=text_refs, inference_clauses_without_text=no_quote)
 
 
-def assess(evidence, checked, review, level, industry, *, citations=True, evidence_first=True):
+_SENTENCE_END='。！？!?\n\r'
+_NUMBER=r'(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,2})?'
+_AMOUNT=re.compile(rf'(?:[￥¥]{_NUMBER}(?:元)?|{_NUMBER}(?:人民币|美元|港元|日元|欧元|元|块钱|块))')
+_OTHER_NUMBER=re.compile(r'\d|[¥￥$€£]|[零〇一二两三四五六七八九十百千万亿壹贰叁肆伍陆柒捌玖拾佰仟半]+(?:元|块|角|分(?!钟)|圆|美元|港元|日元|欧元)')
+_PAYOUT_WORD=re.compile(r'赔付|赔偿|获赔|补偿|理赔|赔款|赔了我|赔给我')
+_OTHER_PARTY=re.compile(r'别人|朋友|同事|同行|同伴|家人|老公|老婆|(?<!其)[他她]|据说|听说|转述')
+_CORRECTION=re.compile(r'更正|说错|写错|弄错|搞错|打错|实际并未|实际没|没有到账|又被扣|被撤回|撤销|搞反|冲正|'
+                       r'没这回事|没有这回事|并非|其实是|才知道|是假|纯属|假设|要是|假如|如果|开玩笑|举例|虚构')
+# Automatic display is deliberately narrow. Match the entire self-report and
+# clause, not a collection of words anywhere in a paragraph (e.g. receipt of a form).
+_FIRST_COMPLAINT=r'(?:这次|上次|当时)?(?:本人|我)(?:这次|上次|当时)?(?:已经|向平台|向客服)?投诉(?:了|之后|后|完后|以后)?[，,。]?'
+_RECEIVED=r'(?:我|本人)?(?:最终|后来|最后)?(?:已经|已|确实|实际|终于)?'
+_MONEY_NOUN=r'(?:(?:赔付|赔偿|补偿)(?:款|金)?|赔款)'
+_NO_RECEIPT=(rf'(?:我|本人)?(?:至今|目前|仍然|依然)?(?:尚|仍|还)?(?:没(?:有)?|未(?:曾)?|不曾)'
+             rf'(?:实际|能|再)?(?:获赔|(?:收到|拿到|获得)(?:任何)?{_MONEY_NOUN})')
+_OPEN_CASE=r'(?:(?:客服|平台|商家|酒店)(?:还|仍)?(?:正在|在|已)?(?:跟进|处理中|处理|受理)|(?:仍|还)?在(?:处理|等待)中?)'
+
+
+def _unconfirmed_complaint(quote,summary):
+    """With no confirmed receipt, don't change a denial into an event or add an amount."""
+    if quote.rstrip('。！!')!=summary.rstrip('。！!'):
+        return False
+    return re.fullmatch(_FIRST_COMPLAINT+rf'(?:{_NO_RECEIPT}|{_OPEN_CASE})[。！!]?',quote) is not None or (
+        re.fullmatch(_FIRST_COMPLAINT,quote.rstrip('。！!')) is not None
+        and quote.rstrip('。！!').endswith(('投诉','投诉了')))
+
+
+def _explicit_payment(text,amount):
+    """Require a single literal receipt relation, with no intervening amount or speaker."""
+    money=re.escape(amount)
+    expression=_MONEY_NOUN if not amount else rf'(?:{_MONEY_NOUN}{money}|{money}(?:的)?{_MONEY_NOUN})'
+    predicate=(rf'(?:(?:收到|拿到|获得)(?:了)?(?:平台|商家|酒店)?(?:的)?{expression}'
+               rf'|获赔(?:了)?{money}|(?:平台|商家|酒店)(?:实际|已|已经)?(?:赔付|赔偿|补偿|赔)(?:了|给了|给)我{money}'
+               rf'|(?:{_MONEY_NOUN}{money}|{money}{_MONEY_NOUN})(?:已|已经)?到账(?:了)?)')
+    return re.fullmatch(_FIRST_COMPLAINT+_RECEIVED+predicate+r'[。！!]?',text) is not None
+
+
+def _complete_excerpt(source,excerpt):
+    """Only consecutive complete sentences. A substring starting after 未 is unsafe."""
+    start=0
+    while (i:=source.find(excerpt,start))>=0:
+        left=source[:i].rstrip(' \t')
+        right=source[i+len(excerpt):].lstrip(' \t')
+        if (not left or left[-1] in _SENTENCE_END) and (not right or excerpt[-1] in _SENTENCE_END):
+            return True
+        start=i+1
+    return False
+
+
+def verify_payout(checked,check,book):
+    """Check a separate review and literal evidence. The reviewer can see the candidate."""
+    p.require(isinstance(check,dict) and set(check)=={'state','excerpt','amount'} and
+              all(isinstance(v,str) for v in check.values()),'Missing or invalid payout review')
+    item=checked['summaries'][0]
+    source=p.payout_source(item,book)
+    quote=check['excerpt']
+    amount=check['amount']
+    state=check['state']
+    p.require(state in p.PAYOUT_STATES and state==p.payout_state(checked['unknowns']),
+              'Payout review and candidate declarations differ')
+    p.require(quote and quote.strip()==quote and len(quote)<=400 and _complete_excerpt(source,quote)
+              and re.search(r'[\u4e00-\u9fffA-Za-z]',quote), 'Need a contiguous complete payout excerpt')
+    p.require(not _CORRECTION.search(source) and not _OTHER_PARTY.search(source),
+              'Possible correction or speaker conflict in the full source, verify manually')
+    if state==p.PAYOUT_STATES[2]:
+        p.require(_AMOUNT.fullmatch(amount) and re.search('[1-9]',amount),
+                  'Use one positive verbatim amount with a supported currency unit')
+    else:
+        p.require(not amount,'An unknown payout amount cannot have an amount field')
+    remainder=source.replace(quote,'',1)
+    p.require(source.count(quote)==1 and not _PAYOUT_WORD.search(remainder)
+              and not re.search(r'撤回|没收到|未到账|不属实|写反|改口|谎|不是|申请表|假消息|短信|通知|澄清|改为|收回|'
+                                r'退回|退还|扣回|发错|抄写|示例|例句|作废|有误|不对|弄反|不算|开个玩笑',remainder),
+              'Multiple or qualified payment statements require manual review')
+    if state==p.PAYOUT_STATES[0]:
+        p.require(_unconfirmed_complaint(quote,item['text']),
+                  'Use an unchanged complaint or non-receipt sentence with no amount')
+    else:
+        # Matching sums cannot justify an invented payer, time, or complaint channel.
+        # Permit an exact self-report or one deliberately plain receipt summary.
+        p.require(item['text'].rstrip('。！!') in (quote.rstrip('。！!'),f'我投诉后收到了赔付{amount}'),
+                  'Do not introduce or change the payer, time, type or channel in a payout summary')
+    for text in (quote,item['text']):
+        p.require('投诉' in text and re.search(r'我|本人',text) and not _OTHER_PARTY.search(text),
+                  'Need an explicit first-person complaint account')
+        if state!=p.PAYOUT_STATES[0]:
+            p.require(_explicit_payment(text,amount),'Unclear receipt of a payout, verify manually')
+        if not amount:
+            p.require(not _OTHER_NUMBER.search(text),'Unverified numeric content in payout statement')
+    return dict(check,source_ref=item['source_refs'][0])
+
+
+def assess(evidence, checked, review, level, industry, *, citations=True, evidence_first=True, payout=False):
     """Derive actual citations with the same rules in host interviews and frozen trials."""
     errors, policy, decisions = [], [], []
+    check=None
+    if payout:
+        p.require(citations and evidence_first and not checked['facts'] and not checked['hypotheses']
+                  and not checked['reactions'] and checked['prediction'] is None,
+                  'Use the scoped complaint precheck first')
+        p.require(checked['summaries'] or set(checked['unknowns'])==set(p.COMPLAINT_GAPS)
+                  or checked['unknowns']==['source_scope_boundary'],'Incomplete complaint precheck')
+        if checked['summaries'] and isinstance(review,dict):
+            review=review.copy()
+            check=review.pop(p.PAYOUT_REVIEW_KEY,None)
     wire = apply(evidence, checked, review, errors, policy, level, industry, decisions)
     audit = {'review_protocol':NAME, 'review_contract_errors':errors,
              'policy_withdrawals':policy, 'component_decisions':decisions}
@@ -182,6 +294,8 @@ def assess(evidence, checked, review, level, industry, *, citations=True, eviden
             link = _source_link(atom, items[i], i)
             try:
                 _check_subset(evidence, checked, link, level, industry, atom)
+                if payout:
+                    audit['reviewed_payout']=verify_payout(checked,check,sr.lookup(evidence))
             except p.ProtocolError as exc:
                 # Preserve what the reviewer originally decided. This is a local contract gap.
                 decision.update(status='review_pending', stage='reviewed_refs', error=str(exc))
@@ -197,6 +311,9 @@ def assess(evidence, checked, review, level, industry, *, citations=True, eviden
                 wire['prediction'] = None
             if not any(wire[g] for g in (*p.GROUPS,'prediction','facts','unknowns')):
                 wire['unknowns'] = ['no_supported_estimate']
+        if payout and checked['summaries'] and not wire['summaries']:
+            # Withdrawal is different from the model explicitly admitting both gaps.
+            wire['unknowns']=['source_scope_boundary']
         delivered = p.units(evidence, wire, level, industry)
         for link,atom in zip(links, delivered, strict=True):
             original = atoms[link['atom_index']]
@@ -257,7 +374,7 @@ def main():
         evidence=bundle['evidence'];level=bundle['capability']['level'];industry=bundle.get('industry_filter');wire=raw.get('wire_answer')
         p.require(not Path(args.output).exists(), 'Output already exists')
         errors=[];policy=[];decisions=[]
-        current=bundle['skill_version']==au.VERSION
+        current=bundle['skill_version'] in au.EVIDENCE_FIRST_VERSIONS
         if args.command=='prompt':
             au.render_bound_answer(bundle,raw)
             task_data=outbound_task(evidence,wire,level,industry)
@@ -266,7 +383,8 @@ def main():
         else:
             p.require(args.audit_output and not Path(args.audit_output).exists(), 'New audit output required')
             if args.command=='precheck':
-                final,log=p.precheck(evidence,wire,level,industry,scope='general' if current else None)
+                final,log=p.precheck(evidence,wire,level,industry,scope='general' if current else None,
+                                     generation=p.version_policy(bundle['skill_version']))
             elif current:
                 p.require(args.review, 'Review is required')
                 final,log=assess(evidence,wire,au.read_object(args.review),level,industry)

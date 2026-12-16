@@ -2,7 +2,7 @@
 name: authentic-user-v2027
 description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、统计个人历史标签或指定词频次、核对原话与推断、比较同一人重复回答的差异，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.20"
+  version: "2027.0.0-alpha.21"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -28,11 +28,12 @@ python3 scripts/interview.py start --dir "$D" --buyer-id USER_ID --question '下
 
 | 题目 | 选择范围 | 交付边界 |
 |---|---|---|
-| 过往经历、是否投诉或获赔、其他事实 | `experience`，默认 | 只答所问。只问投诉赔付和金额但无相应证据时，保留两个未知项，不附无关材料。区分退款和赔偿 |
+| 一般经历、是否联系过客服、退款等 | `experience` | 只答所问。退款和赔偿分开核对 |
+| 本人投诉后是否实际获赔、赔付金额 | `complaint` | 按[投诉赔付规则](references/complaint-alpha21.md)逐句核对。不能确认获赔时保留两项未知，不展示无关款项 |
 | 关键体验、原因、候选取舍 | `priority` | 区分本人和同行者。优先回答一个最有根据的具体要求，缺排序证据就明确未知 |
 | 明确要求预测下一次同业 NPS 或推荐类别 | `attitude` | 估计独立核源，脚本基线另列。没有依据则弃答 |
 
-由宿主按实际问题选范围，不从档案里猜任务。复合问题按需分别提问。前两类把 `prediction` 限定为 null。若模型仍附送预测，预检记录并隔离该栏，禁止挪到正文。检查每条文字是否越界，词面检查不能代替语义核对。
+由宿主按实际问题选范围，不从档案里猜任务。复合问题按需分别提问。除 `attitude` 外均把 `prediction` 限定为 null。若模型仍附送预测，预检记录并隔离该栏，禁止挪到正文。检查每条文字是否越界，词面检查不能代替语义核对。
 
 历史回测须给排他 `--cutoff`，无时区按上海时间。日期、行业和 [档案格式](references/data-contract.md) 以原始记录为准。保留 NPS 0 分。排除未来记录、全历史汇总、没有时点的人口画像、L3 性格和 L4 叙事。检索优先保留问题相关记录和最近同业参评时点，同一时点多分冲突不任选一个，不把同日记录拼成一次事件。见[检索说明](references/context-20261031.md)。
 
@@ -40,9 +41,10 @@ python3 scripts/interview.py start --dir "$D" --buyer-id USER_ID --question '下
 
 1. 只读本次 `prompt.txt` 及 `answer.template.json`，将宿主生成的原始回答保存为 `answer.json`。使用模板的 `bundle_sha256` 和 `answer_mode`。不查看隐藏答案或其他用户资料，不把过去的模拟当作新证据。
 2. `individual_memory` 允许有限推断。`limited_attitude` 可概括历史并提出条件反应，`hypotheses` 留空，`prediction` 为 null。`facts_only` 只列事实与未知。`insufficient` 只说明未知。档位仅反映选中资料的深度。
-3. 使用 `decision-bound-v5`。`facts` 选至多 4 个 F 字段或 T 统计编号。`summaries` 最多 1 条历史概括，只依据 text 或 score。`hypotheses` 最多 2 条有界解释，第一人称低置信模拟，避免通用原因清单。`reactions` 最多 2 条，注明“如果……可能……”。每条只写 `text/source_refs/confidence`，一条一个判断。来源字段须独立选齐，脚本提取完整原话。`unknowns` 单列缺口，不在合理判断里夹带“资料没写”等自由声明。参见[合成回答](examples/answer-decision-demo.json)。
+3. 使用 `decision-bound-v5`。以下为通用上限，按本题结构收窄。`facts` 选至多 4 个 F 字段或 T 统计编号。`summaries` 最多 1 条历史概括，只依据 text 或 score。`hypotheses` 最多 2 条有界解释，第一人称低置信模拟，避免通用原因清单。`reactions` 最多 2 条，注明“如果……可能……”。每条只写 `text/source_refs/confidence`，一条一个判断。来源字段须独立选齐，脚本提取完整原话。`unknowns` 单列缺口，不在合理判断里夹带“资料没写”等自由声明。参见[合成回答](examples/answer-decision-demo.json)。
 4. 每个关注点都要有该条实际用到的本人原话。只有标签或评分时只留待核实线索。标签次数不证明个人排序。明确要求、曾经遇到、已经解决、朋友经历应分清。新近的本人明确表述可改变候选重点，最近一次顺带提及不等于改变偏好。心理和社会机制只在有原话支持时作为可反证的解释，不编动机、身份或具体金额。
 5. 先看支持和相反的可见证据，生成前不读脚本对照。仅当态度题且档位允许时可给 `prediction`，含 `direction/reason/source_refs/confidence`，须有自己的同业 text 或 score。若仅依据最近同业调查延续，可自主选 `reason=latest_survey_persistence` 和低置信度，方向必须匹配，且只选齐该时点全部调查评分。最近时点分数冲突不适用。条件反应声称“仍会推荐”等延续时也要选本条相同类别的同业评分。含估计合计最多 6 条判断。依据不足用 `prediction=null`，无需再选 `no_supported_estimate`。不补历史分。冲突时隔离估计并保留弃答。
+6. `complaint` 只允许两种缺口代码和至多一条本人历史自述。`facts`、假设和反应留空。缺少直接依据时写 `missing_complaint_compensation` 与 `missing_amount`。只有实际获赔有据、数额未知时单留后者。概括仅能选同一条 `text`。只知道投诉或尚未收款时，原样保留直接相关的无金额短句，不能截去反例。交付金额前要在完整原句核对本人、实际收款及用途。审核若要求 `payout_check`，按[示例](references/complaint-alpha21.md)填状态、原句摘录和原样金额。退款、申请、承诺、通知均不证明已获赔。核对失败时保留待审，不另行猜数。
 
 ```bash
 python3 scripts/interview.py review --dir "$D"
@@ -61,7 +63,7 @@ python3 scripts/interview.py verify --dir "$D"
 - 按[证据与交付规则](references/evidence-first-alpha20.md)及[逐句核源与追问](references/citations-alpha18.md)交付。`lead_only` 不读成第一人称推断，不能用另一条的原话或历史概括补足偏好依据。只使用各分句审核实际采用的字段。同一条判断里的不同分句可以依据不同。`review-audit.json` 的 `reviewed_sources` 记录交付位置和逐句引用。`candidate_only_refs` 只供审计。不能把底层 `answer.final.json` 的所有候选编号直接当作审核依据。
 - 先让本人自由回忆。`priority` 的核实提示供访谈员按需回看该条原话，询问当时是谁的需求和今天是否有变化。不要先读出模拟答案，不要借其他条目的原话引导回答。
 - 态度题额外列 AI 类别估计及最近值、历史众数两个未校准的脚本对照。明确是否直接沿用历史、仅方向相同或有可见依据支持偏离。保留弃答。不得把脚本结果、精确引用或格式通过率当作模型预测优势。
-- `precheck.json`、`review-audit.json`、`answer.final.json` 用于本地审计。前两种题的底层 v5 记录仍可含脚本对照，仅供诊断。按原组件区分预检、语义撤回、边界规则撤下和待复核。`pending` 退出 2，交付时说明未完成部分已隔离。其他错误停止，检查输入，禁止覆盖原件。`verify` 重算文件一致性，不能证明语义或评审独立性。
+- `precheck.json`、`review-audit.json`、`answer.final.json` 用于本地审计。非预测题的底层 v5 记录仍可含脚本对照，仅供诊断。按原组件区分预检、语义撤回、边界规则撤下和待复核。`pending` 退出 2，交付时说明未完成部分已隔离。其他错误停止，检查输入，禁止覆盖原件。`verify` 重算文件一致性，不能证明语义或评审独立性。
 - 原话可能包含个人线索，沟通前只保留必要信息。真实用户 ID、私有索引、未经授权的原话和中间文件留在私有目录。
 
 ## 同题复问
@@ -78,4 +80,4 @@ python3 scripts/interview.py verify --dir "$D"
 
 仅获本批资料范围明确授权且确认费用路径后才能发起可选外部批试。只用已确认的现有套餐，不读 API Key、不充值、不走付费回退，遇额度或传输错误即停。机器复核与独立人工评审分开记录。当前没有证据证明可替代真人访谈或稳定提高未见用户预测。
 
-兼容读取 alpha.1–alpha.19 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。
+兼容读取 alpha.1–alpha.20 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。

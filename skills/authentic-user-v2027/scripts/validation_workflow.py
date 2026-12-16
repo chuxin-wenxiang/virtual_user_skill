@@ -158,7 +158,7 @@ def audit_inputs(input_dir):
             u=payload["user_context"];target=u.get("target_industry")
             require(isinstance(target,str) and target in au.INDUSTRIES and all(r.get("industry")==target for r in u["evidence"]), "Decision target industry differs from visible records")
             require(u.get("baseline")==baseline_model.card(u["evidence"],target), "Baseline card differs from selected history")
-            if manifest.get('skill_version') == au.VERSION:
+            if manifest.get('skill_version') in au.EVIDENCE_FIRST_VERSIONS:
                 check_decision_prompt(header, text, payload, protocol)
         prompts[path] = {"sha256": record["sha256"], "payload": payload}
     require(manifest.get("unique_prompts") == len(prompts), "Prompt count mismatch")
@@ -203,11 +203,11 @@ def audit_inputs(input_dir):
     return root, manifest, protocol, calls, prompts
 
 
-def request_index(prompts):
+def request_index(prompts, *, policy=decision.POLICY):
     result={}
     for path,item in prompts.items():
         payload=item['payload']
-        prompt,spec=decision.request(payload)
+        prompt,spec=decision.request(payload,policy=policy)
         result[path]={'prompt_sha256':text_digest(prompt),'schema_sha256':digest(spec),
                       'characters':len(prompt),'scope':decision.TASKS[payload['question_id']],
                       'capability':payload['user_context']['capability']['level']}
@@ -216,9 +216,10 @@ def request_index(prompts):
 
 def request_for(run, call, prompts, prompt, spec):
     """Require both the signed local inputs and the exact approved outbound projection."""
-    if run['model_config']['transport'].get('generation_policy')==decision.POLICY:
+    policy=run['model_config']['transport'].get('generation_policy')
+    if policy in decision.POLICIES:
         name=call['prompt']
-        prompt,spec=decision.request(prompts[name]['payload'])
+        prompt,spec=decision.request(prompts[name]['payload'],policy=policy)
         index=run['generation_requests'][name]
         require(index['prompt_sha256']==text_digest(prompt) and index['schema_sha256']==digest(spec),
                 'Frozen generation request differs')
@@ -246,7 +247,7 @@ def model_config(config):
         require(transport.get('source_review_protocol') in (None,'clause-bound-v2','scope-bound-v3','decision-scope-v1'),'Unknown source review protocol')
         if 'generation_policy' in transport or 'review_binding' in transport:
             import decision_review
-            require(transport.get('generation_policy')==decision.POLICY and
+            require(transport.get('generation_policy') in decision.POLICIES and
                     transport.get('review_binding')==decision_review.BOUND_SCHEMA and
                     transport.get('source_review_protocol')==decision_review.NAME and
                     transport.get('response_protocol')==decision.NAME and
@@ -352,9 +353,11 @@ def load_run(run_dir):
         require(run.get('skill_version') == manifest.get('skill_version'),
                 'Decision inputs must match the frozen run version')
         transport=run['model_config'].get('transport',{})
-        if 'generation_policy' in transport or 'generation_requests' in run or run.get('skill_version')==au.VERSION:
-            require(transport.get('generation_policy')==decision.POLICY and
-                    run.get('generation_requests')==request_index(prompts),
+        if 'generation_policy' in transport or 'generation_requests' in run or run.get('skill_version') in au.EVIDENCE_FIRST_VERSIONS:
+            policy=decision.version_policy(run.get('skill_version'))
+            require(run.get('skill_version') in au.EVIDENCE_FIRST_VERSIONS and
+                    transport.get('generation_policy')==policy and
+                    run.get('generation_requests')==request_index(prompts,policy=policy),
                     'Frozen task prompts or schemas changed')
     require(run.get('comparison_kind', vp.TAG_COMPARISON) == protocol.get('comparison_kind', vp.TAG_COMPARISON), 'Frozen comparison design changed')
     require(digest(manifest) == run.get("inputs_manifest_sha256") and calls == run.get("calls"), "Frozen inputs changed")
