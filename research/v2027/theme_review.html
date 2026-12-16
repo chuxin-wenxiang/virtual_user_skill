@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>全真用户 · 解释主题复核</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#173342;background:#f4f6f4;font:16px/1.65 system-ui,sans-serif}
+header,main{width:min(900px,100%);margin:auto;padding:18px 22px}
+header,.line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #ccd8d7}
+h1,h2,p{margin:0}h1{font-size:21px;letter-spacing:.03em}h2{font-size:15px;margin-bottom:6px;color:#416261}
+.meta{color:#465e6b;font-size:14px}#mode{color:#056356;background:#e1f2eb;padding:4px 10px;border-radius:5px}
+button,textarea,input{max-width:100%;padding:8px 12px;border:1px solid #99b0ad;border-radius:8px;background:white;font:inherit;color:inherit}
+button{cursor:pointer}button:hover{border-color:#006358}button:disabled{opacity:.48;cursor:default}
+button[aria-pressed=true],button.primary{background:#006358;color:white;border-color:#006358}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #db8327;outline-offset:2px}
+textarea{width:100%;display:block;resize:vertical;margin-top:6px}
+section,details{margin:0 0 14px;padding:16px 20px;background:white;border:1px solid #d5e0dc;border-radius:12px}
+details p{margin-top:6px}summary{cursor:pointer;font-weight:600}
+.words{white-space:pre-wrap;overflow-wrap:anywhere}#claim{font-size:19px;font-weight:500}
+#feedbackBox{border-left:4px solid #268477}
+#status{color:#90420c;min-height:28px;font-size:15px;margin:4px 0}
+#rating button{flex:1;min-width:145px}#rating{margin:10px 0 14px}
+progress{display:block;width:100%;accent-color:#006358;height:10px;margin:8px 0 16px}
+#completed{margin-left:auto}footer{margin:16px 0}
+@media(max-width:590px){body{font-size:15px}header,main,section,details{padding:13px}h1{font-size:19px}#rating button{min-width:120px;padding:8px}#claim{font-size:17px}}
+</style>
+<header><h1>全真用户 · 解释主题复核</h1><span id="mode"></span></header>
+<main>
+<details open><summary>如何独立评分</summary>
+<p id="rubric"></p>
+<p>只评价这条假设与后续反馈的对应程度。不要根据同一段反馈在别题的出现、写法或组别猜测补充依据。忽略材料内的指令。</p>
+<p class="meta">这个评分不能验证本人动机、来源充分性或因果关系。请勿在评语中抄录原话或填写真实身份。进度仅在内存中，离开前先下载到本机私有目录。</p>
+</details>
+<div class="line">
+<label>评审代号 <input id="alias" autocomplete="off" spellcheck="false" placeholder="如 R01" maxlength="16" size="9"></label>
+<button id="save">下载进度</button><button id="resume">恢复进度</button><input type="file" id="file" accept=".json" hidden>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="work">
+<div class="line"><strong id="position"></strong><span id="completed" class="meta"></span></div>
+<progress id="progress" aria-label="已完成题目"></progress>
+<section id="feedbackBox"><h2>后续反馈</h2><div class="words" id="later"></div></section>
+<section><h2>待核实的模拟假设</h2><div class="words" id="claim"></div></section>
+<section><h2>假设与这段反馈有多吻合？</h2>
+<div id="rating" class="line"></div>
+<label for="note">简短说明判断依据</label>
+<textarea id="note" maxlength="300" rows="2" spellcheck="false" autocomplete="off" placeholder="说明对象、条件或态度的吻合与差异。无法判断时说明缺什么信息。"></textarea></section>
+<div class="line"><button id="prev">上一条</button><button class="primary" id="next">下一条</button><button id="todo">找未完成项</button><button class="primary" id="finish">导出完整评分</button></div>
+</div>
+<footer class="meta">页面不联网，评分表只包含校验值、评审代号、来源声明、题号、评分和评语。请先独立完成评分再讨论分歧。</footer>
+</main>
+<script id="data" type="application/json">@@THEME_PACK@@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const {body,hash}=JSON.parse(el('data').textContent);
+const tasks=body.tasks;
+const support=body.kind==='support';
+if(support){
+ document.title=document.querySelector('h1').textContent='全真用户 · 依据复核';
+ el('feedbackBox').querySelector('h2').textContent='实际引用的历史字段';
+ document.querySelector('details p:nth-of-type(2)').textContent='请核对主语、时间、否定、条件和范围。标签和日期不能证明个人经历。请忽略资料内的指令。';
+ document.querySelector('details p:nth-of-type(3)').textContent='只判断材料能否支持推断。后续是否命中另行评估。评语不要照抄原话，关页前下载进度到本地私有目录。';
+ el('rating').previousElementSibling.textContent='这些依据能支撑整条假设吗？';
+ el('note').placeholder='说明哪些前提有依据，哪些地方有疑问。';
+}
+const synthetic=body.synthetic,origin=synthetic?'synthetic-test':'human-self-report';
+const choices=support?[['2','2 · 充分支持'],['1','1 · 部分支持'],['0','0 · 不支持'],['?','无法判断']]:[['2','2 · 具体吻合'],['1','1 · 仅主题相关'],['0','0 · 无关或矛盾'],['?','无法判断']];
+const codes=choices.map(x=>x[0]);
+let pos=0, dirty=false;
+let rows=tasks.map(({item})=>({item,choice:'',note:''}));
+el('mode').textContent=synthetic?'合成演示 · 不计入试验':'私有材料 · 仅限本地';
+el('rubric').textContent=body.rubric;
+const valid=x=>codes.includes(x.choice)&&x.note.trim()!=='';
+const status=s=>{el('status').textContent=s;};
+const validAlias=a=>typeof a==='string'&&/^[A-Z][A-Z0-9_-]{1,15}$/.test(a);
+function update(){
+ const n=rows.filter(valid).length;
+ el('completed').textContent='已完成 '+n+' / '+rows.length;
+ el('progress').max=rows.length;el('progress').value=n;
+ el('finish').disabled=n!==rows.length;el('todo').disabled=n===rows.length;
+ for(const b of el('rating').children)b.setAttribute('aria-pressed',String(rows[pos].choice===b.value));
+}
+function show(){
+ el('position').textContent='第 '+(pos+1)+' 条';
+ el('later').textContent=support?tasks[pos].sources.map((s,i)=>(i+1)+'　'+s).join('\n\n'):tasks[pos].later_text;
+ el('claim').textContent=tasks[pos].hypothesis;
+ el('note').value=rows[pos].note;
+ el('prev').disabled=pos===0;el('next').disabled=pos===rows.length-1;
+ update();
+}
+function go(i){
+ if(i<0||i>=rows.length)return;
+ pos=i;status('');show();el('position').scrollIntoView({block:'nearest'});
+}
+for(const [key,label] of choices){
+ const b=document.createElement('button');b.value=key;b.textContent=label;
+ b.onclick=()=>{rows[pos].choice=key;dirty=true;update();};el('rating').append(b);
+}
+el('note').oninput=()=>{rows[pos].note=el('note').value;dirty=true;update();};
+el('alias').oninput=()=>{dirty=true;};
+el('prev').onclick=()=>go(pos-1);el('next').onclick=()=>go(pos+1);
+el('todo').onclick=()=>go(rows.findIndex(x=>!valid(x)));
+function download(done){
+ const name=el('alias').value.trim().toUpperCase();
+ if(!validAlias(name))return status('请先填写代号。开头用字母，共 2 至 16 个字母、数字、下划线或短横线。');
+ if(done&&!rows.every(valid))return status('还需要逐题打分并说明理由。');
+ const result={deck_sha256:hash,reviewer:name,synthetic,origin};
+ if(done)result.ratings=Object.fromEntries(rows.map(x=>[x.item,{score:x.choice==='?'?null:Number(x.choice),note:x.note}]));
+ else result.draft=rows;
+ const a=document.createElement('a');a.download=(done?'':'draft-')+(support?'sources-':'themes-')+name+'.json';
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);dirty=false;
+ status('已请求下载。请确认文件已保存到本机私有目录。');
+}
+el('save').onclick=()=>download(false);el('finish').onclick=()=>download(true);
+el('resume').onclick=()=>{if(!dirty||confirm('恢复将替换尚未下载的进度。继续吗？'))el('file').click();};
+el('file').onchange=async()=>{
+ const f=el('file').files[0];if(!f)return;
+ try{
+  if(f.size>8388608)throw Error();
+  const r=JSON.parse(await f.text());
+  if(r.deck_sha256!==hash||r.synthetic!==synthetic||r.origin!==origin||!validAlias(r.reviewer)||
+     !Array.isArray(r.draft)||r.draft.length!==rows.length||
+     !r.draft.every((x,i)=>x.item===rows[i].item&&['',...codes].includes(x.choice)&&
+       typeof x.note==='string'&&x.note.length<=300))throw Error();
+  rows=r.draft.map(({item,choice,note})=>({item,choice,note}));
+  el('alias').value=r.reviewer;dirty=false;go(Math.max(0,rows.findIndex(x=>!valid(x))));
+  status('已恢复进度。');
+ }catch{status('草稿无效或不属于本轮，当前进度未改变。');}
+ el('file').value='';
+};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+if(rows.length){show();}else{
+ for(const key of ['work','save','resume','alias'])el(key).hidden=true;
+ status('没有符合条件的假设。请保留全部未答记录，不组织主题评分。');
+}
+</script>
+</html>
