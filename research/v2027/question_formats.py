@@ -6,44 +6,31 @@ Do not retrofit a new contract to an in-progress or completed trial.
 """
 from collections import Counter
 import re
+import unicodedata
 
 import evidence_trial as et
+import evidence_questions as questions
+from evidence_questions import response_schema
 
 
-VERSION = "evidence-answer-by-question-v1"
-
-
-def response_schema(question):
-    """Keep conditions identical within a question. Never encode a history in the schema."""
-    et.require(question in ("Q2", "Q3"), "Unsupported research question")
-    direction = ({"type": "string", "enum": [*et.CHOICES, "unknown"]} if question == "Q2"
-                 else {"type": "null"})
-    return {
-        "type": "object",
-        "properties": {
-            "direction": direction,
-            "reason": {"type": "string", "maxLength": 160},
-            "refs": {"type": "array", "maxItems": 4,
-                     "items": {"type": "string", "pattern": "^[TSV][0-9]{3,}$"}},
-        },
-        "required": ["direction", "reason", "refs"],
-        "additionalProperties": False,
-    }
+VERSION = "evidence-answer-by-question-v2"
 
 
 def _verified_spec(key, prompts):
     """Supply from et.verify/read_prompts, or et.build for synthetic checks."""
-    et.require(key["protocol"] == et.VERSION and type(key["synthetic"]) is bool,
-               "Unexpected study protocol")
-    schema = {q: response_schema(q) for q in et.QUESTIONS}
+    et.require(key["protocol"] == et.VERSION == questions.PROTOCOL and type(key["synthetic"]) is bool,
+               "Only a new question-specific study may be prepared")
+    schema = questions.schemas()
+    et.require(schema == key.get("question_schemas"), "Question schemas have changed")
     entries, counts = {}, Counter()
     for row in key["rows"]:
         slot, q, arm = (row[f] for f in ("slot", "question", "arm"))
         et.require(isinstance(slot, str) and slot in prompts and slot not in entries
                    and q in schema and arm in et.ARMS, "Missing or repeated position")
         text = prompts[slot]
-        et.require(isinstance(text, str) and text.startswith(et.INSTRUCTIONS + "\n" + q + "　" +
-                   et.QUESTIONS[q] + "\n") and et.vw.text_digest(text) == row["prompt_sha256"],
+        et.require(isinstance(text, str) and text.startswith(questions.prefix(q)) and
+                   et.vw.text_digest(text) == row["prompt_sha256"] and
+                   row.get("schema_sha256") == et.digest(schema[q]),
                    "Prompt does not match the requested question")
         cell = (row["person"], q, arm, row["repeat"])
         et.require(row["person"] in key["controls"] and et.integer(row["repeat"], 1, et.REPS)
@@ -73,7 +60,7 @@ def for_slot(config, expected, manifest, slot, prompt):
     et.require(len(choices) == 1 and config["formats"][choices[0]] == response_schema(choices[0]),
                "Wrong or ambiguous response format")
     question = choices[0]
-    et.require(prompt.startswith(et.INSTRUCTIONS + "\n" + question + "　" + et.QUESTIONS[question] + "\n"),
+    et.require(prompt.startswith(questions.prefix(question)),
                "Question and format disagree")
     return response_schema(question)
 
@@ -96,9 +83,45 @@ def shape_ok(question, answer):
             and all(isinstance(s, str) and re.search(field["items"]["pattern"], s) for s in refs))
 
 
+# Screening only. A historical score in a reason can be relevant. A prediction
+# can also avoid these words entirely. Never override the study score here.
+_GRADE_LANGUAGE = re.compile(
+    r'(?<![a-z])(?:promoter|passive|detractor|NPS)(?![a-z])|'
+    r'(?<![0-9.])(?:10|[0-9])\s*分(?!钟)|(?:评分|得分|打分|评价)(?:档位|类别|分档)|'
+    r'(?:我|用户|本人|下次|未来|估计|预计|可能|倾向|属于|仍会|会|是|为|保持|维持|转为)'
+    r'(?:仍然|还|会|是|可能|倾向于|选择|继续|偏向|给出|评为){0,3}(?:不推荐|推荐|观望)(?:档|类|者|[。！？，、,.!? ]|$)', re.I)
+
+
+def _check_study(key, raw, saved):
+    et.require(key.get("protocol") == et.VERSION == questions.PROTOCOL,
+               "Use the matching frozen research tools")
+    et.check_seal(key, raw, saved)
+
+
+def review_cues(key, raw, saved):
+    """Aggregate text risk after sealing, without making any model or grading decision."""
+    _check_study(key, raw, saved)
+    answers = {r["slot"]:r["answer"] for r in raw["responses"]}
+    out = {a: {s: {"positions":0, "with_reason":0, "grade_cue":0}
+               for s in ("answered","abstained","invalid","missing")} for a in et.ARMS}
+    for r in key["rows"]:
+        if r["question"] != "Q3":
+            continue
+        slot = r["slot"]
+        state = saved["states"][slot]
+        group = out[r["arm"]][state]
+        group["positions"] += 1
+        item = answers.get(slot)
+        text = item.get("reason") if isinstance(item,dict) else None
+        if isinstance(text,str) and text.strip():
+            group["with_reason"] += 1
+            group["grade_cue"] += bool(_GRADE_LANGUAGE.search(unicodedata.normalize("NFKC",text)))
+    return out
+
+
 def format_audit(key, raw, saved):
     """Count invalid responses by their first rejection. Preserve the original denominator."""
-    et.check_seal(key, raw, saved)
+    _check_study(key, raw, saved)
     answer = {v["slot"]: v for v in raw["responses"]}
     groups = {q: {a: Counter() for a in et.ARMS} for q in et.QUESTIONS}
     for row in key["rows"]:
@@ -140,4 +163,5 @@ def format_audit(key, raw, saved):
             out["previously_valid_outside_new_shape"] += 1
     return {"posthoc": True, "model_calls": 0, "synthetic": key["synthetic"],
             "positions": len(key["rows"]), "counterfactual_format": VERSION,
-            "answers_changed": 0, "by_question": groups}
+            "answers_changed": 0, "by_question": groups,
+            "q3_review_cues": review_cues(key,raw,saved)}

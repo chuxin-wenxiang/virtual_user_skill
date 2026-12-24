@@ -4,6 +4,12 @@
 
 [脚本](evidence_trial.py)只在本地准备对照、核对文件、导出两类评审页面和按人计分。**[24 人对照已完成全部请求](results-20261224.md)，独立评分待收**。它使用统一的简短研究题，不能把这个实验视作[正式访谈](../../skills/authentic-user-v2027/SKILL.md)的端到端性能测试。[此前 8 人试验](../../skills/authentic-user-v2027/references/pilot-20261216.md)是单记忆组，不能补作这三组里的任何一组。
 
+## 先确认使用哪个研究协议
+
+- **12 月 24 日完成的 24 人三组试验**使用 [原始 `evidence-contrast-v1`](https://github.com/chuxin-wenxiang/virtual_user_skill/tree/1ead3c7d1f5c6c4fe4acdb1e02338733566d6e2b/research/v2027) 和当时的 alpha.21。继续核对页面及计分须使用原冻结代码。补充分析可以在原冻结环境另行加载[事后诊断工具](https://github.com/chuxin-wenxiang/virtual_user_skill/tree/ff0148aa0ea48c3d713ca9b81a0a5a270a8eebf9/research/v2027)，核实 `evidence_trial` 与 Skill 脚本仍来自原冻结目录。
+- **新建研究**使用本目录的 `evidence-contrast-v2`。两道题分别准备指令和输出结构。研究协议编号与 Skill 的发布标签分开。两版不共用试验清单、回答或评分页。禁止替换旧文件或改摘要让旧试验通过新校验。
+- 旧版 216 次原因题中有 149 次方向非空。旧提示同时描述两道题，旧服务端格式允许两种方向，这些因素是否导致答错题仍不明确。新协议只用虚构资料做过流程检查。分别保留各组有效、弃答、无效和未答位置，同时核对[同人同轮作答覆盖](diagnostics.md#拆分共同作答和单边作答)。
+
 ## 先试合成演示
 
 从仓库根目录执行，Python 3.10 以上，只用标准库。安装 ZIP 不含本研究目录。
@@ -13,10 +19,10 @@ cd research/v2027
 umask 077
 D="$(mktemp -d)"
 python3 evidence_trial.py demo --dir "$D/trial"
-python3 -m unittest discover -p test_evidence_trial.py
+python3 -m unittest test_evidence_trial test_evidence_questions test_question_formats test_paired_coverage
 ```
 
-用本机浏览器打开 `$D/trial/source-reviewer/sources.html` 和 `$D/trial/reviewer/themes.html`。前者只看引用的历史，后者只看假设与后续文字。演示使用 1 位虚构用户、18 个答题位置、预写回答和预写评分，故意含错引、未答、弃答和重复错误。`supported-rated-summary.private.json` 是演示报告。测试还用 24 位合成人物复核 432 个预定位置，固定漏答 48 个。所有演示数字只验证脚本。没有生成模型请求、购买额度或自动发送功能。
+用本机浏览器打开 `$D/trial/source-reviewer/sources.html` 和 `$D/trial/reviewer/themes.html`。前者只看引用的历史，后者只看假设与后续文字。演示使用 1 位虚构用户、18 个答题位置、预写回答和预写评分，故意含错引、未答、弃答和重复错误。`supported-rated-summary.private.json` 是演示报告。测试还用 24 位合成人物复核 432 个预定位置，固定漏答 48 个。所有演示数字只验证脚本。另有[分题测试](test_evidence_questions.py)使用 24 份虚构档案、432 个预写合成回答检查两题材料一致、格式分开、来源和后续分别核验以及报告复算。没有生成模型请求、购买额度或自动发送功能。
 
 ## 固定设计
 
@@ -47,9 +53,9 @@ python3 evidence_trial.py verify --dir "$RUN" --spec "$SPEC" --profiles-dir "$PR
 
 `RUN` 须是仓库外一个尚不存在的目录。将首次输出的 `manifest_sha256` 另存为 `M`。在本地重算完整来源和脚本摘要，严格比较各请求文件。脚本读取本地档案并对整个输入做摘要，未来信息只影响私有完整性校验，不进入任何题目。可见标签、原话包含已知账户标识或昵称时会拒绝。其他线索仍需人工检查。`study.private.json` 中的 `rows` 是计划顺序。仅 `requests/<slot>.txt` 是该次输入，须在确认授权、费用和封存条件后通过独立流程执行。无自动提交入口。
 
-#### 后续试验给两道题分别限定输出
+#### 每道题只给本题的说明和输出格式
 
-[分题格式](question_formats.py)供下一次预先登记试验使用。Q2 只接受三个类别或 `unknown`，Q3 只接受 JSON `null`。三组在同一道题上采用同一份结构。以下示例只在本机准备和核对，没有请求功能。`folder` 与 `root` 是私有试验目录与档案目录的 Path，`spec` 是读取后的本次方案，`M` 是首次准备时独立保存的摘要。
+[分题说明](evidence_questions.py)按本次题号选择。Q2 只给分档规则，方向接受三个类别或 `unknown`，未知的后续不能作为已知事实。Q3 要求保留一项可追问的具体限制并区分说话人，方向只接受 JSON `null`。同一道题的说明与格式跨组三轮相同。同一人的同一组在两题里收到相同的历史材料。清单保存两种结构和每个位置对应的结构摘要。[分题格式核对](question_formats.py)可以在本地验证实际准备使用的结构。以下示例只在本机准备和核对，没有请求功能。`folder` 与 `root` 是私有试验目录与档案目录的 Path，`spec` 是读取后的本次方案，`M` 是首次准备时独立保存的摘要。
 
 ```python
 import evidence_trial as et
@@ -65,9 +71,12 @@ saved_formats = et.au.read_object(folder / "question-formats.private.json")
 for row in key["rows"]:
     slot = row["slot"]
     schema = qf.for_slot(saved_formats, binding, M, slot, prompts[slot])
+    et.require(et.digest(schema) == row["schema_sha256"], "Question schema changed")
 ```
 
-先用合成资料检查执行端是否支持这两种结构。若不支持就停止。禁止静默放宽格式或补问。`shape_ok` 只核对结构，题内编号、重复引用、弃答条件及时间引用仍以 `valid_answer` 和原封存程序为准。`format_audit(key, responses, saved)` 可在原回答封存后统计首个错误及新结构能拦住的旧格式错误。它不会更改答案，也不能预测采用新结构后的效果。
+只将单个位置的输入和对应结构用于该题。实际执行端须另存收到的结构与请求回执。程序能证明本机准备的内容一致，不能单靠清单证明外部服务执行了何种限制。授权和套餐条件满足时先用合成资料检查执行端支持情况，禁止静默放宽格式或补问。
+
+`shape_ok` 只核对结构。题内编号、重复引用、弃答条件及时间引用仍以 `valid_answer` 和原封存程序为准。封存后用 `format_audit(key, responses, saved)` 统计首个错误。`q3_review_cues` 还按组和作答状态报告原因正文中评分词的出现次数，供检查是否答非所问。历史分数可能与问题相关，隐含的分档判断也可能不含匹配词。此项不决定语义、不改分，也不恢复无效回答。
 
 ### 2. 封存所有答题位置
 
@@ -96,6 +105,8 @@ python3 evidence_trial.py sources "${args[@]}"
 ```bash
 python3 evidence_trial.py deck "${args[@]}"
 ```
+
+`deck` 和 `report` 都会先复建并核对来源页面与映射，然后提取留出答案。没有来源题包、页面被改动或目录里夹了其他文件时停止。零个可评分判断可以保留空题包，仅报覆盖。核对通过并不证明已有独立评分。
 
 另两名评审只打开 `reviewer/themes.html`，只给 Q3 假设与留出文字的主题匹配度评分。具体条件和含义对得上给 2，只有话题相同给 1，无关或矛盾给 0，无法判断单列。页面随机打乱同类题，隐藏组别和人的编号，但引用类型、措辞和重复反馈可能让评审猜到组别或看出是同一个人。代号、独立性与工作顺序由协调人核实。不能把两类评分混在一起。
 

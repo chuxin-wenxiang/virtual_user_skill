@@ -1,4 +1,4 @@
-"""Descriptive, offline-only diagnostics for a sealed evidence-contrast-v1 study.
+"""Descriptive, offline-only diagnostics for a sealed evidence contrast.
 
 Inputs are local study files. This module does not generate responses, identify
 people, supply a human score, or modify the original study or the model cache.
