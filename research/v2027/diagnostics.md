@@ -122,6 +122,17 @@ python3 contrast_diagnostics.py --dir "$RUN" --spec "$SPEC" --profiles-dir "$PRO
 - 历史标签按出现的调查时点数加权，全部原话和最近时点原话分别作静态对照。每段最多 128 tokens，归一化后等权均值再归一化。按人或按不重叠的对固定重抽 4,000 次。配对结果内复用的 `people` 键表示对数，不能加倍计作独立样本。
 - 主指标仍是双人认可来源后，C 相对 B 的主题分变化。需要两名来源评审和另两名主题评审的独立原件。以上诊断不能替代这项评分。未收到评分时不计算主指标，不能当作零分。
 
+## 拆分共同作答和单边作答
+
+[24 人试验的事后核对](results-20261224.md#哪些人可以直接比较两组解释)发现，原因题 B 和 C 在 72 个同人同轮位置中，只有 2 次同时有效。按人看，24 人中有 4 人在两个条件下都得到过有效解释。需要分清同一个人答得更贴切与一组多答了几次。
+
+在原研究的封存环境中加载 [paired_coverage.py](paired_coverage.py)，沿用该次冻结的 `evidence_trial`。先核对原清单与封存摘要，使用 `key = et.verify(folder, spec, profiles_dir, False)` 得到原清单，`raw` 和 `saved` 分别为原始回答文件和回答封存文件读出的对象。运行 `paired_coverage.describe(key, raw, saved)` 只需这三项，不读后续，不调用服务。可在研究目录用 `python3 -m unittest test_paired_coverage` 测试合成情形。
+
+- `people_with_any_answer` 逐人看两组各自是否至少有一轮有效，`same_round` 逐轮比较同人位置。`both` 表示两组都有回答，`first_only`、`reference_only` 分别只有被比较组、对照组有效，`neither` 表示均无有效回答。`text-minus-time` 下被比较组是 C，对照组是 B。原始弃答、无效及缺失分别保留在[原研究报告](evidence_trial.md)。
+- `possible_difference_pp_from_coverage` 只依据位置数，按每组有效位置最低 0、最高 1 推出 Q3 分差的数学范围。`max_absolute_shared_round_contribution_pp` 是两组同时有效位置对总差的最大可能贡献。两项都以百分点表示，均非统计区间或实际得分。
+- 仅在两组各两份完整评分和原 `supported-rated-summary.private.json` 已齐后，调用 `paired_coverage.verified_contributions(folder, key, raw, saved, targets, themes, sources)`。参数顺序为原目录、前三个对象、经 `et.outcomes` 核对的后续、两张主题表、两张来源表。原件顺序与生成报告时相同。方法复核页面、评分与报告，一致后按人、按同人同轮分别拆出四类位置对总分差的贡献。每项都除以全体计划位置，避免只留下有效回答。两种拆分分别还原同一总差，显示值有舍入误差，不能跨表相加。
+- 补充函数不改动原始试验、分母或人工评分。无法仅凭代号验证独立性。分差可含弃答意愿、格式和回答质量的共同影响。只看有效回答的子集可能存在选择偏差。
+
 ## 比较假设和被引用的原话
 
 [新 24 人对照](results-20261224.md)保留了全部 432 个位置。可用 [evidence_use.py](evidence_use.py) 另做探索性核对。仍需在原封存代码环境中执行，使用另行留存的摘要和相同的试验数据。下列命令写入新的本地 `evidence-use.private.json`，不改原报告，不提交真实记录。
