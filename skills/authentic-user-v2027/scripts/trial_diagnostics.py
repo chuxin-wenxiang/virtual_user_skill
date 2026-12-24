@@ -71,6 +71,7 @@ def forecasts(rows):
 def support_links(task, assessment, final, book):
     """Read accepted paths as recorded. Never reevaluate legacy semantic verdicts."""
     checks={r['atom_index']:r['clauses'] for r in assessment['items']}
+    stored={r['atom_index']:r for r in final.get('reviewed_sources',[])}
     paths=task['precheck']['kept_component_paths']
     for atom,decision,path in zip(task['atom_bindings'],final['component_decisions'],paths,strict=True):
         if decision['status']!='kept':
@@ -81,7 +82,12 @@ def support_links(task, assessment, final, book):
         selected=set(atom['selected_refs'])
         vw.require(refs and refs<=selected, 'Used fields not bound to candidate')
         link={'reviewed_refs':sorted(refs),'clauses':clauses}
-        if atom['kind']=='topic_hypothesis':
+        actual=stored.get(index)
+        if 'lead_only_by_kind' in final and atom['kind'] in dr.PERSONAL:
+            vw.require(actual and set(actual['reviewed_refs'])==refs and actual['kind']==atom['kind']
+                       and actual['support'] in ('quote_linked','lead_only'), 'Personal audit differs')
+            link=actual
+        elif atom['kind']=='topic_hypothesis':
             dr.classify_support(link,book)
         yield (tuple(path),link,selected)
 
@@ -178,6 +184,10 @@ def diagnostic(run_dir, judge_dir, deck=None, *, model_phases_ended=False):
                 links['hypotheses_no_text']+=not text
                 links['leads_under_current_rule']+=link['support']=='lead_only'
                 links['limited_hypotheses']+=c['capability']['level']=='limited_attitude'
+            if pos[0]=='reactions' and 'personal_gaps' in link:
+                links['reactions']+=1
+                links['reactions_no_text']+=not text
+                links['reactions_lead_only']+=link['support']=='lead_only'
             if q=='Q3' and pos==('hypotheses',0):
                 n['original_first_kept']+=1
                 n['original_first_cited_text']+=text

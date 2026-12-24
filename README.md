@@ -2,11 +2,13 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.21](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.21) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.22](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.22) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
 
-In the [new eight-person trial](skills/authentic-user-v2027/references/pilot-20261216.md), all 16 raw forecasts repeated the last rating category. Ten of 16 planned forecasts were correct after review, compared with 12 for the last rating alone. The trial used frozen alpha.16 code. [Alpha.20](skills/authentic-user-v2027/references/evidence-first-alpha20.md) withholds computed controls during generation, flags unsupported preferences for follow-up and isolates conflicting estimates. [Alpha.21](skills/authentic-user-v2027/references/complaint-alpha21.md) separates reported compensation from refunds, requests and unrelated charges. Read the [synthetic example](skills/authentic-user-v2027/examples/complaint-demo.md). Independent validation is pending.
+[Alpha.22](skills/authentic-user-v2027/references/personal-alpha22.md) checks who expressed a preference, how strong the evidence is and whether the source supports the proposed response. A [local timeline](skills/authentic-user-v2027/examples/timeline-demo.md) shows adjacent survey scores, including gaps and reversals. An AI development review of 193 prior judgments found 67 partially supported among 177 retained. Replaying the new field checks flagged 55 of those 67. Independent human review and a fresh comparison are pending.
+
+In the [earlier eight-person trial](skills/authentic-user-v2027/references/pilot-20261216.md), all 16 raw forecasts repeated the last rating category. Ten of 16 planned forecasts were correct after review, compared with 12 for the last rating alone. The trial used frozen alpha.16 code. [Alpha.20](skills/authentic-user-v2027/references/evidence-first-alpha20.md) withholds computed controls during generation, flags unsupported preferences for follow-up and isolates conflicting estimates. [Alpha.21](skills/authentic-user-v2027/references/complaint-alpha21.md) separates reported compensation from refunds, requests and unrelated charges. Read the [synthetic example](skills/authentic-user-v2027/examples/complaint-demo.md). Independent validation is pending.
 
 Try the offline synthetic demo from the repository root with Python 3.10 or newer.
 
@@ -14,6 +16,7 @@ Try the offline synthetic demo from the repository root with Python 3.10 or newe
 cd skills/authentic-user-v2027
 python3 scripts/interview.py demo --dir outputs/first-demo
 python3 scripts/frequency.py demo --dir outputs/frequency-demo
+python3 scripts/attitude_timeline.py demo --dir outputs/timeline-demo
 python3 scripts/replay_updates.py --current-report --dir outputs/citation-demo
 python3 scripts/interview_repeat.py demo --dir outputs/repeat-demo
 ```
@@ -28,7 +31,7 @@ To see how a change in the speaker affects a recommendation, [compare the two ho
 
 Historical quotes helped distinguish paired feedback in a local retrieval test. We have **no reliable evidence of better individual prediction or independently verified simulation accuracy**. A local 737-user test of statistical models and a retrospective review of older generated answers found no clear predictive advantage. The latest synthetic checks exercise attribution and updates when a speaker changes their stated preference. See the [previous completed eight-user trial](skills/authentic-user-v2027/references/pilot-20261031-decision.md) and the [open-source review](docs/v2027-open-source-review-20261031.md).
 
-For an offline evaluation of generated reasons, see the [matched-feedback review kit](research/v2027/README.md) and [retrospective findings](research/v2027/findings.md). These research tools are separate from the installable Skill. Independent human ratings are pending.
+For the three-arm design, see the [study instructions](research/v2027/evidence_trial.md) and [change and paired retrieval diagnostics](research/v2027/diagnostics.md). For an offline evaluation of generated reasons, see the [matched-feedback review kit](research/v2027/README.md) and [retrospective findings](research/v2027/findings.md). These research tools are separate from the installable Skill. Independent human ratings are pending.
 
 ## Earlier implementation
 

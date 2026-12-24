@@ -19,6 +19,7 @@ umask 077
 D="$(mktemp -d)"
 python3 scripts/check_release.py
 python3 -m unittest discover -s tests
+python3 scripts/attitude_timeline.py demo --dir "$D/timeline"
 python3 scripts/interview.py demo --dir "$D/demo"
 cat "$D/demo/interview.md"
 ```
@@ -37,7 +38,7 @@ python3 scripts/interview.py start --dir "$D/one" --profiles-dir examples/profil
 python3 scripts/interview.py review --dir "$D/one"
 ```
 
-仅依据 `review-prompt.txt` 中的任务复核，存为 `review.json`。可用隔离上下文时优先分开。将同一模型的复核标为机器自审。
+仅依据 `review-prompt.txt` 中的任务复核，存为 `review.json`。可用隔离上下文时优先分开。将同一模型的复核标为机器自审。当前任务若有 `personal_check_for`，对每个组件按[个人依据指南](personal-alpha22.md)填三项核对。分清审核保留与可作个人推断的内容。
 
 ```bash
 python3 scripts/interview.py finish --dir "$D/one"
@@ -84,9 +85,11 @@ python3 scripts/update_challenge.py score --directory "$D/change"
 
 四组共 64 次生成及 18 批复核。[结果](results-alpha16.md)中的第 83 次响应是单独的低置信延续探针。早期指令、限定结构和最终引导版分别对应 `focus_prompt.py` 的 `render`、`scoped`、`guided`。各组难度、词面检查和审核环节不同，不能连成趋势。重新请求模型可能返回不同内容，分数复算以原始回执为准。
 
+早期合成审核按原指令和结构复现。用 `scripts/replay_updates.py --current-report` 看当前报告时，12 份带假设的合成任务另附手工编写的 `personal_check` 字段，原件另存 `review.original.json`。只对固定摘要的演示样例生效，不能对真实回答补写复核意见。
+
 ## 3. 可选的八人单记忆臂验证
 
-这是冻结的 `decision-bound-v5` 批试。四个问题、每人每题两次，合计 64 个生成位置，机器核源每批最多 4 份，至多 16 批。[已完成的新 8 人试验](pilot-20261216.md)沿用 alpha.16，生成输入含同业对照。[alpha.20 规则](evidence-first-alpha20.md)只在本地保留对照，生成时剔除预先计算的基线，按题目和资料档位绑定输出。[alpha.21 的 Q4](complaint-alpha21.md)改用单条历史自述和专用核对项。生成前固定取样、协议、模型、审核方式和指标，保留原始失败。
+这是冻结的 `decision-bound-v5` 批试。四个问题、每人每题两次，合计 64 个生成位置，机器核源每批最多 4 份，至多 16 批。[已完成的新 8 人试验](pilot-20261216.md)沿用 alpha.16，生成输入含同业对照。[alpha.20 规则](evidence-first-alpha20.md)只在本地保留对照，生成时剔除预先计算的基线，按题目和资料档位绑定输出。[alpha.21 的 Q4](complaint-alpha21.md)改用单条历史自述和专用核对项。[alpha.22](personal-alpha22.md)在同一生成和逐项审核流程中增加个人依据核对。生成前固定取样、协议、模型、审核方式和指标，保留原始失败。三种资料对照另见[仓库研究目录](https://github.com/chuxin-wenxiang/virtual_user_skill/tree/main/research/v2027)，该设计与安装包内的八人流程分别报告。
 
 ### 仅在本地准备
 

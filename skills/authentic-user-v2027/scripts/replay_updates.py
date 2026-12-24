@@ -100,6 +100,19 @@ def replay(directory, *, current_report=False):
         answer['wire_answer'] = raw
         vw.save(d/'answer.json', answer)
         interview.step(d, 'review')
+        if current_report and raw['hypotheses']:
+            # Hand-coded only for the digest-locked 12 paired synthetic examples.
+            # Keep all original judgments untouched and separately reproducible.
+            vw.require(len(raw['summaries'])==len(raw['hypotheses'])==1 and not raw['reactions']
+                       and not raw['prediction'] and len(review['items'])==2 and
+                       all(job['ref'] in c['source_refs'] for item in review['items']
+                           if item['atom_index']==1 for c in item['clauses']),
+                       'Unexpected synthetic fixture')
+            vw.save(d/'review.original.json',review)
+            additions={0:dict.fromkeys(('speaker','specificity','relation'),'not_applicable'),
+                       1:dict(speaker='self',specificity='same_scope',relation='direct')}
+            review=dict(review,items=[dict(item,personal_check=additions[item['atom_index']])
+                                      for item in review['items']])
         vw.save(d/'review.json', review)
         interview.step(d, 'finish')
         audit = interview.step(d, 'verify')
@@ -125,7 +138,7 @@ def replay(directory, *, current_report=False):
     vw.require(EXAMPLE.read_bytes() == text.encode('utf-8'), 'Illustrated case differs from fixture')
     if current_report:
         text = ('> 本次用当前版本重新排版 alpha.16 的合成回答和审核记录。'
-                '没有重新生成回答。复算时在下方命令加上 `--current-report`。\n\n'+text)
+                '保留原始评分，另给固定合成样例补入手写的个人依据检查项，没有重新生成回答。复算时在下方命令加上 `--current-report`。\n\n'+text)
     au.write_new(root/'change-demo.md', text)
     summary = {'synthetic': True, 'model_calls': 0, 'reports': len(scores),
                'fixture_version': uc.fp.CHALLENGE_VERSION, 'reader_version': au.VERSION,
@@ -135,7 +148,8 @@ def replay(directory, *, current_report=False):
                'review_decisions': dict(counts), 'fixture_sha256': FIXTURE_DIGEST,
                'semantic_accuracy_certified': False}
     if current_report:
-        summary.update(reused_synthetic_answers=True, current_report_citations=dict(citations))
+        summary.update(reused_synthetic_answers=True, current_report_citations=dict(citations),
+                       hand_authored_personal_checks=len(list(root.glob('A*/review.original.json'))))
     vw.save(root/'results.json', {'summary':summary, 'cases':scores})
     return summary
 

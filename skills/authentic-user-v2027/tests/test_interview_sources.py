@@ -154,7 +154,8 @@ class InterviewSources(unittest.TestCase):
         self.wire['prediction'] = dict(direction='promoter',reason='条件清楚时可能更满意。',
                                        source_refs=['F013','F014'],confidence='low')
         c = dict(self.items[2]['clauses'][1],source_refs=['F013'])
-        self.items.append({'atom_index':3,'clauses':[dict(c,clause_index=i) for i in range(2)]})
+        self.items.append({'atom_index':3,'personal_check':dict.fromkeys(('speaker','specificity','relation'),'not_applicable'),
+                           'clauses':[dict(c,clause_index=i) for i in range(2)]})
         body,audit,final = self.deliver('attitude')
         self.assertIsNone(final['prediction'])
         self.assertEqual(audit['review_contract_errors'][0].get('stage'),'reviewed_refs')
@@ -191,6 +192,8 @@ class InterviewSources(unittest.TestCase):
         self.assertIn('分句本身引用匹配的同业评分',files['review-prompt.txt'])
 
     def test_alpha17_compatibility_preserves_original_report_and_audit(self):
+        for item in self.items:
+            del item['personal_check']
         self.bundle['skill_version']='2027.0.0-alpha.17'
         self.bundle['bundle_sha256']=au.bundle_digest(self.bundle)
         self.answer['bundle_sha256']=self.bundle['bundle_sha256']

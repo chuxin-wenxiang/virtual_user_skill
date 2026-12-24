@@ -10,7 +10,7 @@ import authentic_user as au
 import decision_protocol as dp
 import focus_prompt as fp
 import interview as it
-from interview_brief import plain, comparison_note
+from interview_brief import plain, comparison_note, change_notes
 import source_registry as sr
 from validation_workflow import digest, new_dir, require, save, text_digest
 
@@ -118,6 +118,8 @@ def extract(run):
         extra['original_task_pass']=pre['raw_task_pass']
     if scope=='attitude' and 'forecast_basis' in audit:
         extra['forecast_basis']=audit['forecast_basis']
+        if 'attitude_sources' in audit:
+            extra['attitude_sources']=audit['attitude_sources']
     return {**extra,'first_status':first,'delivered':comparison, 'review_pending':run['status']=='pending',
             'original_structure_pass':pre['raw_strict_v5'],'original_scope_pass':pre['raw_scope_pass'],
             'fact_refs':facts, 'unknowns':sorted(v for v in final['unknowns']
@@ -172,6 +174,8 @@ def guidance(report):
     if report['pending']:
         return '先处理待复核的判断。当前只能查看已保留部分。'
     if any(r['first_status']=='lead_only' for r in report['rounds']):
+        if dp.version_policy(report['input_skill_version'])==dp.POLICY:
+            return '至少一轮的首条关注点只有待核实线索。先看各自的个人依据，再向本人核实，不用后续候选替代。'
         return '至少一轮的首条关注点缺少对应原话。先核实真实取舍，不用后续候选替代它。'
     if not report['initial_candidates_both_retained']:
         if any(r['delivered'] and r['delivered']['original_position']>1 for r in report['rounds']):
@@ -218,6 +222,8 @@ def render(report, bundle):
             lines.append('- 本轮没有可交付的'+NAMES[scope]+'。')
         if 'forecast_basis' in item:
             lines.append('- '+comparison_note(item['forecast_basis']))
+        if 'attitude_sources' in item and answer:
+            lines.append('- '+change_notes(item['attitude_sources'],lambda refs:'')[-1])
         if item['fact_refs']:
             lines.append('- 单独列出的历史字段或统计为 '+mark(item['fact_refs'])+'。')
         if scope=='complaint' and not answer:

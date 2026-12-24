@@ -32,6 +32,9 @@ class SameInput(unittest.TestCase):
         b=copy.deepcopy(bundle or self.b)
         a=copy.deepcopy(answer or self.a)
         r=copy.deepcopy(review or self.r)
+        if b['skill_version']!=au.VERSION:
+            for item in r['items']:
+                item.pop('personal_check',None)
         a['bundle_sha256']=b['bundle_sha256']
         it.start(d,b,scope)
         vw.save(d/'answer.json',a)

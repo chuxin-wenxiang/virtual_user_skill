@@ -49,7 +49,14 @@ class PublicReplay(unittest.TestCase):
             read = replay.au.read_object
             self.assertEqual(read(d/'evidence.json')['evidence'],job['bundle']['evidence'])
             self.assertEqual(read(d/'answer.json')['wire_answer'],saved[rid]['answer'])
-            self.assertEqual(read(d/'review.json'),saved[rid]['review'])
+            review=read(d/'review.json')
+            if job['phase']!='unknown':
+                self.assertEqual(read(d/'review.original.json'),saved[rid]['review'])
+                self.assertEqual(result['hand_authored_personal_checks'],12)
+                for item in review['items']:
+                    item.pop('personal_check')
+                self.assertEqual(read(d/'review-audit.json')['lead_only_count'],0)
+            self.assertEqual(review,saved[rid]['review'])
             self.assertEqual(read(d/'evidence.json')['skill_version'],replay.au.VERSION)
             body=(d/'interview.md').read_text()
             self.assertNotIn('HIDDEN_FUTURE_SYNTHETIC',body)

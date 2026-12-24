@@ -123,6 +123,10 @@ class PlanReviewTests(unittest.TestCase):
       self.assertEqual(schema['properties'][task['review_id']],dr.bound_schema(task,batch=True))
      for row,task in zip(wire['reviews'],json.loads(prompt)['tasks']):
       row['review_version']=4;row['items']=[{'atom_index':a['atom_index'],'clauses':[{'clause_index':c['clause_index'],'role':'future_consequence' if a['kind']=='attitude_estimate' or c['clause_index']>0 else 'future_condition','premise':'grounded','scope':'within_source','inference':'bounded_hypothesis','source_refs':a['selected_refs'],'issue':'none','problem_span':'','reason':'Synthetic assembly fixture, not model validation.'} for c in a['clauses']]} for a in task['atom_bindings']]
+      if 'personal_check_for' in task:
+       for item in row['items']:
+        item['personal_check']=(dict(speaker='self',specificity='same_scope',relation='direct')
+           if item['atom_index'] in task['personal_check_for'] else dict.fromkeys(dr.PERSONAL_FIELDS,'not_applicable'))
       if payout and 'payout_check' in task:
        self.assertEqual(task['source_fields'][0]['value'],BACKGROUND+CLAUSE)
        self.assertIn('payout_check',schema['properties'][task['review_id']]['required'])

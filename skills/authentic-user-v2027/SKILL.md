@@ -1,8 +1,8 @@
 ---
 name: authentic-user-v2027
-description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、统计个人历史标签或指定词频次、核对原话与推断、比较同一人重复回答的差异，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
+description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、核对同业评分变化和改口、统计个人历史标签或指定词频次、核对原话与推断、比较同一人重复回答的差异，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.21"
+  version: "2027.0.0-alpha.22"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -17,6 +17,8 @@ metadata:
 需要获准使用的用户 ID、访谈问题和本地档案目录。目录按 `--profiles-dir`、`AUTHENTIC_USER_PROFILES_DIR`、`~/.agents/v2027_profiles` 的顺序解析。缺关键信息才询问，不能换人、虚构档案或悄悄调用别的服务。没有真实数据可按 [README](README.md) 运行 `demo`，说明是演示。
 
 在 Skill 目录使用 Python 3.10+。先区分计数和访谈。**问历史中出现了几次、哪些标签最多、某词在哪些记录出现**，先用[本地频次工具](references/frequency-alpha17.md)，指定一个行业和截止时间，按需指定起始时间和逐字检索词。只需统计时不发起模型请求。列出分母、所有并列项、无记录或未命中的区别。没指定词不能替原话排出完整主题榜。不要拿访谈摘录或 `T001` 冒充全量结果。
+
+**问历史升降档、何时变过、是否回到原档**，按[时间线指南](references/personal-alpha22.md)运行 `python3 scripts/attitude_timeline.py build --dir "$T" --buyer-id USER_ID --industry rental --cutoff 2026-01-01`，把示例行业和时间换成实际范围，`$T` 使用新的私有目录。用同参数把 `build` 换成 `verify`，读 `timeline.md`。只查历史时不调用模型。调查和反馈附分分开。缺分、冲突时不跨过该时点比较。不要把变档称为本人明确改口。
 
 需要解释原因或追问时，再单独创建私有访谈目录。不得把统计报告或上轮 AI 解释当作本人新原话。下面的 `$D` 指同一次访谈的目录。
 
@@ -42,8 +44,8 @@ python3 scripts/interview.py start --dir "$D" --buyer-id USER_ID --question '下
 1. 只读本次 `prompt.txt` 及 `answer.template.json`，将宿主生成的原始回答保存为 `answer.json`。使用模板的 `bundle_sha256` 和 `answer_mode`。不查看隐藏答案或其他用户资料，不把过去的模拟当作新证据。
 2. `individual_memory` 允许有限推断。`limited_attitude` 可概括历史并提出条件反应，`hypotheses` 留空，`prediction` 为 null。`facts_only` 只列事实与未知。`insufficient` 只说明未知。档位仅反映选中资料的深度。
 3. 使用 `decision-bound-v5`。以下为通用上限，按本题结构收窄。`facts` 选至多 4 个 F 字段或 T 统计编号。`summaries` 最多 1 条历史概括，只依据 text 或 score。`hypotheses` 最多 2 条有界解释，第一人称低置信模拟，避免通用原因清单。`reactions` 最多 2 条，注明“如果……可能……”。每条只写 `text/source_refs/confidence`，一条一个判断。来源字段须独立选齐，脚本提取完整原话。`unknowns` 单列缺口，不在合理判断里夹带“资料没写”等自由声明。参见[合成回答](examples/answer-decision-demo.json)。
-4. 每个关注点都要有该条实际用到的本人原话。只有标签或评分时只留待核实线索。标签次数不证明个人排序。明确要求、曾经遇到、已经解决、朋友经历应分清。新近的本人明确表述可改变候选重点，最近一次顺带提及不等于改变偏好。心理和社会机制只在有原话支持时作为可反证的解释，不编动机、身份或具体金额。
-5. 先看支持和相反的可见证据，生成前不读脚本对照。仅当态度题且档位允许时可给 `prediction`，含 `direction/reason/source_refs/confidence`，须有自己的同业 text 或 score。若仅依据最近同业调查延续，可自主选 `reason=latest_survey_persistence` 和低置信度，方向必须匹配，且只选齐该时点全部调查评分。最近时点分数冲突不适用。条件反应声称“仍会推荐”等延续时也要选本条相同类别的同业评分。含估计合计最多 6 条判断。依据不足用 `prediction=null`，无需再选 `no_supported_estimate`。不补历史分。冲突时隔离估计并保留弃答。
+4. 每个关注点都要有该条实际用到的本人原话。只有标签或评分时只留待核实线索。标签次数不证明个人排序。明确要求、曾经遇到、已经解决、朋友经历应分清。新近的本人明确表述可改变候选重点，最近一次顺带提及不等于改变偏好。从原话中找能区分不同解释的具体场景和取舍。不要把一次提及说成特别重视，也不要从抱怨倒推问题解决后一定加分。心理和社会机制只作为可反证的解释，不编动机、身份或具体金额。
+5. 先看支持和相反的可见证据，生成前不读脚本对照。仅当态度题且档位允许时可给 `prediction`，含 `direction/reason/source_refs/confidence`，须有自己的同业 text 或 score。若仅依据最近同业调查延续，可自主选 `reason=latest_survey_persistence` 和低置信度，方向必须匹配，且只选齐该时点全部调查评分。最近时点分数冲突不适用。条件与反应用中文逗号分开，分别引本人有据的同向表述。反应涉及明确类别时还要选本条相应类别的同业评分。含估计合计最多 6 条判断。依据不足用 `prediction=null`，无需再选 `no_supported_estimate`。不补历史分。冲突时隔离估计并保留弃答。
 6. `complaint` 只允许两种缺口代码和至多一条本人历史自述。`facts`、假设和反应留空。缺少直接依据时写 `missing_complaint_compensation` 与 `missing_amount`。只有实际获赔有据、数额未知时单留后者。概括仅能选同一条 `text`。只知道投诉或尚未收款时，原样保留直接相关的无金额短句，不能截去反例。交付金额前要在完整原句核对本人、实际收款及用途。审核若要求 `payout_check`，按[示例](references/complaint-alpha21.md)填状态、原句摘录和原样金额。退款、申请、承诺、通知均不证明已获赔。核对失败时保留待审，不另行猜数。
 
 ```bash
@@ -51,6 +53,8 @@ python3 scripts/interview.py review --dir "$D"
 ```
 
 只把 `review-prompt.txt` 交给核源环节，由宿主保存 `review.json`。若可隔离上下文，核源时只保留本次审核任务。逐条按 `decision-scope-v1` 审核实际选择的完整字段，索引只用于核对时间和范围。不得借其他条目、未选字段或脚本基线补证。历史主张即使嵌在假设里也须 `faithful_summary`。未来不确定性与历史缺失不同。自由缺失句按边界规则处理，过度推断按语义问题处理。不能重写原候选或替审核者造结论。
+
+审核任务有 `personal_check_for` 时，所有 `items` 都要有 `personal_check`。列出的判断分别核对 `speaker`、`specificity`、`relation`，其余三项都填 `not_applicable`。任务无此键时不加该对象。核对每个并列属性，分清本人明确说过、同向推断、仅提及和反向推断。见[字段约定及示例](references/personal-alpha22.md)。缺项是待复核，语义错误要指出具体问题。
 
 ```bash
 python3 scripts/interview.py finish --dir "$D"
@@ -62,7 +66,7 @@ python3 scripts/interview.py verify --dir "$D"
 - 主阅读件是 `interview.md`。明确这是 AI 模拟，将历史证据、当前解释、条件反应、未知和建议追问分开。保留能追溯的 F/T 编号。不要把待核实的追问写成用户的决定。若只剩历史摘要，明确当前个人偏好尚未确认。
 - 按[证据与交付规则](references/evidence-first-alpha20.md)及[逐句核源与追问](references/citations-alpha18.md)交付。`lead_only` 不读成第一人称推断，不能用另一条的原话或历史概括补足偏好依据。只使用各分句审核实际采用的字段。同一条判断里的不同分句可以依据不同。`review-audit.json` 的 `reviewed_sources` 记录交付位置和逐句引用。`candidate_only_refs` 只供审计。不能把底层 `answer.final.json` 的所有候选编号直接当作审核依据。
 - 先让本人自由回忆。`priority` 的核实提示供访谈员按需回看该条原话，询问当时是谁的需求和今天是否有变化。不要先读出模拟答案，不要借其他条目的原话引导回答。
-- 态度题额外列 AI 类别估计及最近值、历史众数两个未校准的脚本对照。明确是否直接沿用历史、仅方向相同或有可见依据支持偏离。保留弃答。不得把脚本结果、精确引用或格式通过率当作模型预测优势。
+- 态度题额外列 AI 类别估计及最近值、历史众数两个未校准的脚本对照。区分沿用、同向和偏离。偏离时核对估计首句是否选齐最近同业调查评分及该时点或之后的原话，缺失则明示仅供核对。即便引文齐全也要核实是否明确改口。摘录中相邻的时点可能漏掉中间记录。保留弃答。不得把脚本结果、精确引用或格式通过率当作模型预测优势。
 - `precheck.json`、`review-audit.json`、`answer.final.json` 用于本地审计。非预测题的底层 v5 记录仍可含脚本对照，仅供诊断。按原组件区分预检、语义撤回、边界规则撤下和待复核。`pending` 退出 2，交付时说明未完成部分已隔离。其他错误停止，检查输入，禁止覆盖原件。`verify` 重算文件一致性，不能证明语义或评审独立性。
 - 原话可能包含个人线索，沟通前只保留必要信息。真实用户 ID、私有索引、未经授权的原话和中间文件留在私有目录。
 
@@ -80,4 +84,4 @@ python3 scripts/interview.py verify --dir "$D"
 
 仅获本批资料范围明确授权且确认费用路径后才能发起可选外部批试。只用已确认的现有套餐，不读 API Key、不充值、不走付费回退，遇额度或传输错误即停。机器复核与独立人工评审分开记录。当前没有证据证明可替代真人访谈或稳定提高未见用户预测。
 
-兼容读取 alpha.1–alpha.20 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。
+兼容读取 alpha.1–alpha.21 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。

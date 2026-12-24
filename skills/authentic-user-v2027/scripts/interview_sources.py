@@ -1,6 +1,7 @@
 """Derive local interview citations from accepted clauses, retaining the v5 wire for audit."""
 import authentic_user as au
 import decision_review as dr
+import decision_protocol as dp
 import focus_prompt as fp
 
 # Compatibility for local, read-only alpha.18–19 citation audits.
@@ -13,7 +14,8 @@ def assess(bundle, checked, review, *, scope=None):
     version = bundle['skill_version']
     return dr.assess(bundle['evidence'], checked, review, bundle['capability']['level'],
                      bundle.get('industry_filter'), citations=version in fp.CITATION_VERSIONS,
-                     evidence_first=version in fp.EVIDENCE_FIRST_VERSIONS, payout=scope=='complaint')
+                     evidence_first=version in fp.EVIDENCE_FIRST_VERSIONS, payout=scope=='complaint',
+                     personal=dp.version_policy(version)==dp.POLICY)
 
 
 def probes(links, book, rows):
@@ -29,7 +31,8 @@ def probes(links, book, rows):
             prompts.append(label+'的审核未引用原话。请本人回忆一次实际选择，不提示标签或评分。')
             continue
         if link.get('support')=='lead_only':
-            prompts.append(label+'的推断与原话尚未逐句对应。请本人先自由回忆，核实后再讨论条件。')
+            note='的个人依据仍待核对。' if 'personal_gaps' in link else '的推断与原话尚未逐句对应。'
+            prompts.append(label+note+'请本人先自由回忆，核实后再讨论条件。')
             continue
         by_date = {}
         for ref in references:

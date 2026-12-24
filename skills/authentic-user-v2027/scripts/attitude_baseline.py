@@ -50,6 +50,50 @@ def card(evidence, industry=None):
     return result
 
 
+def recent_change(result, evidence=None):
+    """Describe adjacent visible survey times; no crossing unscored or conflicting rows."""
+    trail=result['trajectory']
+    if evidence and result['industry'] is not None:
+        # The legacy comparison card intentionally uses scored times. Reconstruct
+        # intervening unscored surveys for change detection without changing that card.
+        by_time={au.date_value(p['date']):p for p in trail}
+        book=sr.lookup(evidence)
+        by_record=defaultdict(list)
+        for ref,field in book.items():
+            if field.get('field')=='date':
+                by_record[field['evidence_id']].append(ref)
+        for r in evidence:
+            if r['kind']=='survey' and r['industry']==result['industry'] and r.get('score') is None:
+                when=au.date_value(r['date'])
+                point=by_time.setdefault(when,{'date':when.isoformat(),'scores':[],'direction':'unknown','source_refs':[]})
+                if not point['scores']:
+                    point['source_refs'].extend(by_record[r['id']])
+        trail=[by_time[t] for t in sorted(by_time)]
+    points=trail[-2:]
+    change={'state':'insufficient','points':points,'score_delta':None,
+            'returned_to_prior_category':None,'elapsed_seconds':None,
+            'basis':'visible_same_industry_surveys','observed_attitude_change':None}
+    change['unscored_timestamps']=sum(not p['scores'] for p in trail)
+    change['comparable_changes']=sum(a['direction']!='unknown' and b['direction']!='unknown'
+                                      and a['direction']!=b['direction'] for a,b in zip(trail,trail[1:]))
+    if any(not point['scores'] for point in points):
+        change['state']='missing'
+    elif any(point['direction']=='unknown' for point in points):
+        change['state']='conflict'
+    elif len(points)==2:
+        a,b=points
+        delta=b['scores'][0]-a['scores'][0]
+        switched=a['direction']!=b['direction']
+        change.update(state=('category_change' if switched else 'within_category' if delta else 'same_score'),
+                      score_delta=delta,
+                      elapsed_seconds=(au.date_value(b['date'])-au.date_value(a['date'])).total_seconds())
+        if switched and len(trail)>=3 and trail[-3]['direction']!='unknown':
+            change['returned_to_prior_category']=trail[-3]['direction']==b['direction']
+            if change['returned_to_prior_category']:
+                change['points']=trail[-3:]
+    return change
+
+
 def describe(result):
     names={'promoter':'推荐','passive':'观望','detractor':'不推荐','unknown':'未知'}
     if result['status']=='available':

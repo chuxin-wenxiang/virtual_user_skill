@@ -79,6 +79,8 @@ python3 evidence_trial.py deck "${args[@]}"
 
 ### 4. 报告与解释
 
+生成阶段结束、答案与来源评审材料封存后，可另做[变档与个人差异诊断](diagnostics.md)。它保留全体计划位置，报告哪种变动被漏掉，分别计算两人的相似度，不生成任何人工分数。
+
 ```bash
 python3 evidence_trial.py report "${args[@]}" --support-scores "$S1" "$S2" --scores "$T1" "$T2"
 ```

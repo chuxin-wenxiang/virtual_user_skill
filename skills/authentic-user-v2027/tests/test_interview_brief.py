@@ -48,7 +48,7 @@ class InterviewBrief(unittest.TestCase):
     def test_pending_text_is_never_presented_as_reviewed(self):
         self.review['items'][0]['clauses'][0]['source_refs']=[]
         wire=dr.apply(self.bundle['evidence'],self.original['wire_answer'],self.review,
-                      [],[],'individual_memory','domestic_hotel')
+                      [],[],'individual_memory','domestic_hotel',personal=True)
         answer=au.render_bound_answer(self.bundle,dict(self.original,wire_answer=wire))
         out,counts=ib.brief(self.bundle,self.original,self.review,answer)
         self.assertEqual(counts['review_pending'],1)

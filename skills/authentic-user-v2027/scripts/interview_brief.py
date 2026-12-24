@@ -49,6 +49,79 @@ def follow_up(scope, wire, depth):
     return '这次有哪些细节和你的预期一致，哪些不同？能举一个具体例子吗？'
 
 
+def lead_note(link):
+    pos=str(link['delivered_path'][1]+1)
+    if 'personal_gaps' not in link:
+        return '候选 '+pos+' 的关注点缺少逐句对应的原话。仅回查记录，不能当作本人表达。'
+    labels={'history_only':'本条只复述历史，不能据此确定当前取舍',
+            'speaker':'尚难确认是本人表达','scope':'对象、时间或范围仍需核对',
+            'mention_only':'仅能确认提到过这个主题','reverse_only':'没有相反条件下的本人回应',
+            'unclear':'原话和反应的联系不清','quote':'缺少逐句对应的原话','roles':'条件或推断没有单独核清',
+            'grade_origin':'缺少所说变化的评分起点','grade':'没有对应类别的同业评分',
+            'priority':'本人没有在所引原话中明确排序','repetition':'重复提及的依据不足',
+            'intensity':'需核实本人重视到什么程度','industry':'所引原话来自其他行业',
+            'refund':'需要分清退订与实际退款'}
+    name='关注点' if link['kind']=='topic_hypothesis' else '条件反应'
+    return name+' '+pos+' 暂不作为个人判断。'+'，'.join(labels[k] for k in link['personal_gaps'])+'。'
+
+
+def change_notes(info,cite):
+    change=info['visible_change']
+    points=change['points']
+    def show(point):
+        day=au.date_value(point['date']).isoformat(sep=' ').removesuffix('+08:00')
+        if not point['scores']:
+            return day+' 缺分'+cite(point['source_refs'])
+        score='、'.join(str(v) for v in point['scores'])
+        grade=dp.DIRECTIONS.get(point['direction'],'冲突')
+        return day+' 的 '+score+' 分（'+grade+'）'+cite(point['source_refs'])
+    state=change['state']
+    if state=='insufficient':
+        text='可比较的同业调查时点不足两个，无法判断最近评分变化。'
+    elif state=='missing':
+        text='最近的调查时点存在缺分，相邻比较中断。脚本对照仍只取有评分的时点。'
+    elif state=='conflict':
+        text='相邻时点中存在分数冲突，暂停比较，不跨过冲突连接前后评分。'
+    elif state=='same_score':
+        text='最近两次分数相同，无法据此认定需求没有变化。'
+    elif state=='within_category':
+        text='最近两次分数有变化，仍在同一类别。'
+    else:
+        text='最近两次跨了类别。'
+        if change['returned_to_prior_category']:
+            text+='本次回到前两次中的较早类别。'
+        text+='需要向本人核实哪些经历或判断标准有变化。'
+    items=['仅看选中记录。'+text]
+    if points:
+        items.append(' → '.join(show(p) for p in points)+'。')
+    signals={
+        'no_comparison':'缺少无冲突的最近同业调查，无法判定预测是否偏离。',
+        'same_with_text':'估计与最近类别一致，首句引用了原话。仍需核实这些话今天是否适用。',
+        'same_without_text':'估计与最近类别一致，首句没有引用原话，不能据此判断个人原因。',
+        'missing_origin':'估计偏离最近类别，但估计首句未引齐最近同业调查分数。仅作探索，不能认定态度转向。',
+        'no_recent_quote':'估计偏离最近类别，但估计首句没有引用该时点或之后的本人原话。缺少新的个人依据，不能认定态度转向。',
+        'different_with_refs':'估计首句同时引用了最近同业分数和该时点或之后的原话。先核实本人是否明确改口，以及是否有相反表述。'
+    }
+    if info['comparison'] in signals:
+        items.append(signals[info['comparison']])
+    return items
+
+
+def attitude_prompts(info,basis):
+    """Ask for evidence that could overturn the estimate without revealing it."""
+    change=info['visible_change']
+    if change['state'] in ('missing','conflict','insufficient'):
+        return ['能否分开讲讲最近几次经历？每次评价的是哪件事，当时怎样考虑？']
+    if change['returned_to_prior_category']:
+        return ['能按先后讲讲最近三次经历吗？每次评价时，哪些考虑相同，哪些不同？']
+    if change['state']=='category_change' or (
+            basis['latest'] in dp.DIRECTIONS and basis['mode'] in dp.DIRECTIONS and basis['mode']!=basis['latest']):
+        return ['回想最近两次经历，你当时各用什么标准来评价？现在还会这样考虑吗？']
+    if basis['latest']=='promoter':
+        return ['最近哪些地方符合你的预期？有没有想改进的地方？如果再选一次，你会怎样权衡？']
+    return ['两次评价时考虑的事情一样吗？能各讲一个细节吗？']
+
+
 def comparison_note(basis):
     return {
         'abstained':'本次没有可用的类别估计。下方历史对照不能填补这个缺口。',
@@ -118,20 +191,37 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
                        ('source_summary','对历史记录的概括')):
         section(title,[statement(a) for a in atoms if a['kind']==kind and
                        by_path.get(tuple(a['path']),{}).get('support')!='lead_only'])
-    section('仅供核实的线索',[f"候选 {link['delivered_path'][1]+1} 的关注点缺少逐句对应的原话。"
-                           '仅回查记录，不能当作本人表达。'+cite(link['reviewed_refs']) for link in leads])
+    section('仅供核实的线索',[lead_note(link)+cite(link['reviewed_refs']) for link in leads])
     if include_attitude:
+        info=pre['trace'].get('attitude_sources')
         estimates=[statement(a) for a in atoms if a['kind']=='attitude_estimate']
         if pre.get('estimate_conflict'):
             estimates.append('原回答同时估计类别并表示无法估计，已隔离该预测。')
-        section('下次同业评分估计 · 未校准',estimates or ['AI 未给出可交付的类别。'])
+        title='下次同业评分估计 · 未校准'
+        if info and info['comparison'] in ('missing_origin','no_recent_quote'):
+            title='偏离最近类别的估计 · 个人依据不足，仅供核对'
+        section(title,estimates or ['AI 未给出可交付的类别。'])
         if 'forecast_basis' in pre['trace']:
             basis=pre['trace']['forecast_basis']
-            lines+=['', comparison_note(basis),
-                    '', f"可见同业评分共 {basis['score_timestamps']} 个时点，"
-                        f"相邻有效时点间类别变化 {basis['visible_category_changes']} 次，"
-                        f"评分冲突 {basis['conflicted_timestamps']} 个时点。"]
+            if info:
+                visible=info['visible_change']
+                description=(f"同业调查有分 {basis['score_timestamps']} 个时点，其中分数冲突 "
+                             f"{basis['conflicted_timestamps']} 个。另有 {visible['unscored_timestamps']} 个缺分时点。"
+                             f"相邻类别变化 {visible['comparable_changes']} 次，不跨过缺分或冲突时点。")
+            else:
+                description=(f"可见同业评分共 {basis['score_timestamps']} 个时点，"
+                             f"相邻有效时点间类别变化 {basis['visible_category_changes']} 次，"
+                             f"评分冲突 {basis['conflicted_timestamps']} 个时点。")
+            lines+=['', comparison_note(basis),'',description]
         values=[]
+        if 'attitude_sources' in pre['trace']:
+            notes=change_notes(pre['trace']['attitude_sources'],cite)
+            selection=bundle['selection']
+            if selection['visible_records_available']>len(evidence):
+                notes.insert(0,'资料有截取。相邻只指选中时点，可能遗漏中间的调查和反馈。')
+            if selection.get('context_audit',{}).get('latest_survey_context',{}).get('status')=='budget_excluded':
+                notes.insert(0,'最新调查超出本次材料上限，不能把选中记录的末次评分当作用户最近的实际评分。')
+            section('近期同业调查评分变化',notes)
         for label, card in (('沿用最近一次',rendered['baseline']),('采用历史众数',rendered['history_mode'])):
             values.append(label+'的估计为'+dp.DIRECTIONS.get(card['direction'],'未知')+'。'+cite(card['source_refs']))
         section('脚本对照 · 不替代 AI 回答',values)
@@ -145,14 +235,18 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
                         source_scope_boundary='本次未取得可交付的投诉获赔判断。获赔情况和金额均待核实。')
     unknowns=[phrasing.get(k,dp.UNKNOWN[k]) for k in wire['unknowns']
               if include_attitude or k!='no_supported_estimate']
-    if scope=='priority' and len(wire['hypotheses'])==len(leads) and 'no_clear_priority' not in wire['unknowns']:
+    lead_count=sum(l['kind']=='topic_hypothesis' for l in leads)
+    if scope=='priority' and len(wire['hypotheses'])==lead_count and 'no_clear_priority' not in wire['unknowns']:
         unknowns.insert(0,'当前偏好尚未确认，不能用历史表述代替这次选择。')
     if not unknowns and not selected and not wire['facts']:
         unknowns=['所选资料不足以交付有关本问题的判断。']
     section('仍无法确定',[plain(item) for item in unknowns])
     subject=scope or ('attitude' if include_attitude else
                       'priority' if 'no_clear_priority' in wire['unknowns'] else 'experience')
-    section('建议向本人追问',[follow_up(subject,wire,depth['level'])])
+    questions=[follow_up(subject,wire,depth['level'])]
+    if subject=='attitude' and include_attitude and info:
+        questions+=attitude_prompts(info,pre['trace']['forecast_basis'])
+    section('建议向本人追问',questions)
     if links and subject=='priority':
         hints=sources.probes(links,book,rows)
         if hints:

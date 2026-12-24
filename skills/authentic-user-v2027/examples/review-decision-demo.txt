@@ -20,7 +20,12 @@
           "problem_span": "",
           "reason": "两条原话分别提及退改限制和明示条件后的感受。"
         }
-      ]
+      ],
+      "personal_check": {
+        "speaker": "self",
+        "specificity": "same_scope",
+        "relation": "direct"
+      }
     },
     {
       "atom_index": 1,
@@ -38,7 +43,12 @@
           "problem_span": "",
           "reason": "原话关注到付款环节才出现的费用，未声称强于其他因素。"
         }
-      ]
+      ],
+      "personal_check": {
+        "speaker": "self",
+        "specificity": "same_scope",
+        "relation": "direct"
+      }
     },
     {
       "atom_index": 2,
@@ -69,7 +79,12 @@
           "problem_span": "",
           "reason": "原话表达放心，未来仍仅作条件假设。"
         }
-      ]
+      ],
+      "personal_check": {
+        "speaker": "self",
+        "specificity": "same_scope",
+        "relation": "direct"
+      }
     }
   ]
 }

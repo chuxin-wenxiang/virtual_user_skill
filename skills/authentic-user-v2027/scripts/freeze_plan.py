@@ -107,7 +107,7 @@ def freeze(inputs,judges,config,review,output):
                run['inputs_manifest_sha256']==meta['manifest_sha256'],'Unexpected input change during freeze')
     status={**meta,'skill_version':au.VERSION,'run_sha256':result['run_sha256'],
             'source_count':len(source_hashes(dest)),'review_schema_sha256':vw.digest(pr.batch_schema(dr.NAME)),
-            'review_instructions_sha256':vw.text_digest(dr.BATCH_INSTRUCTIONS),
+            'review_instructions_sha256':vw.text_digest(pr.review_instructions(run)),
             'model_calls':0,'consent_recorded':False,'usage_or_billing_verified':False}
     vw.save(root/'preflight.json',status)
     return status

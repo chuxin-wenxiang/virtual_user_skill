@@ -70,8 +70,10 @@ def empty():
 # v5 is the wire format. This separate policy is part of the frozen request.
 # Old trials must still replay with their original prompt and component decisions.
 FIRST_POLICY = 'evidence-first-v1'
-POLICY = 'evidence-first-v2'
-POLICIES = (FIRST_POLICY, POLICY)
+PAYOUT_POLICY = 'evidence-first-v2'
+POLICY = 'evidence-first-v3'
+PAYOUT_POLICIES = (PAYOUT_POLICY, POLICY)
+POLICIES = (FIRST_POLICY, *PAYOUT_POLICIES)
 COMPLAINT_GAPS = ('missing_complaint_compensation', 'missing_amount')
 PAYOUT_STATES = ('no_confirmed_payment','payment_amount_unknown','payment_amount_known')
 PAYOUT_REVIEW_KEY = 'payout_check'
@@ -85,8 +87,12 @@ excerpt 逐字摘取不超过 400 字的一段连续完整原句，保留句末�
 
 
 def version_policy(version):
-    """A sealed alpha.20 interview must keep its original projection and checks."""
-    return FIRST_POLICY if version == '2027.0.0-alpha.20' else POLICY
+    """Keep generation and review replayable under the original instructions."""
+    if version == '2027.0.0-alpha.20':
+        return FIRST_POLICY
+    if version == '2027.0.0-alpha.22':
+        return POLICY
+    return PAYOUT_POLICY
 
 
 def payout_state(unknowns):
@@ -121,7 +127,7 @@ def generation_schema(scope, level, *, has_stat=None, policy=POLICY):
     if scope in ('frequency','complaint') or level in ('facts_only','insufficient'):
         for group in GROUPS:
             props[group]['maxItems'] = 0
-    if scope=='complaint' and policy==POLICY:
+    if scope=='complaint' and policy in PAYOUT_POLICIES:
         # A standalone fact bypasses component review. Only a reviewed account
         # drawn from one specific verbatim may be presented in a payout answer.
         props['facts']['maxItems']=0
@@ -158,8 +164,8 @@ facts 只选与本题有关的 F 字段或 T 统计，由脚本抽取原值。�
         'attitude':'只估计下一次同业 NPS 类别与可能改变它的条件。分数 0–6 不推荐，7–8 观望，9–10 推荐。不要估计购买、实际推荐行为或概率。条件反应和类别估计分开。',
         'priority':'先找本人最近仍适用的明确取舍。若本人明确改口，优先引用新的原话，保留必要的反例。区分要求和已实现、顺带提及和明确取舍。不能从次数或评分高低推断优先级。若问最关键的原因，选一个证据最强的具体候选，不堆可能性。不能区分则留 no_clear_priority。',
         'general':'只回答实际问题。只在明确要求估计下一次同业 NPS 类别时才考虑 prediction。'}
-    payout=scope=='complaint' and policy==POLICY
-    if scope=='experience' and policy==POLICY:
+    payout=scope=='complaint' and policy in PAYOUT_POLICIES
+    if scope=='experience' and policy in PAYOUT_POLICIES:
         hints[scope]=('只答历史事实。实际投诉获赔和赔偿金额须另选 complaint 范围核查，不以退款替代赔偿。'
                       '若无法确认投诉和赔付金额，只填相应缺口，其他数组留空。不要据摘录推算全部历史频次。')
     if payout:
@@ -186,6 +192,12 @@ summaries 只概括选中的 text 或 score，概括多期须选齐各期字段�
     else:
         rules.append("""先找支持、反对和可能失效的证据，判断是否足以支持下一次同业类别。资料不足、冲突未解或行业不明则 prediction 为 null，无需另填估计缺失码。不可默认观望。不要在别处暗写类别估计。
 有依据时 prediction 只填 direction、reason、source_refs、confidence。reason 用简短具体的证据，选齐自己的同业原话或评分，不能借其他栏或假想条件补证。若唯一依据确为最近同业调查分数，才将 reason 标作 latest_survey_persistence，选齐该时点所有同业 score，方向须相符，置信度 low。最近评分冲突时不得选用。""")
+    if policy == POLICY and scope in ('attitude','priority','general') and spec['reactions']['maxItems']:
+        rules.append("""比较同一主题的不同解释。只写本人原话能区分的具体场景、对象与取舍，换成同业另一人仍通用的解释只留作追问。分别核对谁在说、何时仍适用、是否有反例。只有频数、标签、同伴要求或一次提及，不能说本人特别在意或优先。
+每个条件和反应分两句写，用中文逗号隔开，分别引用本人的同向表述。退订不等于退款。抱怨问题不能推出解决后就加分，称赞某项也不能推出缺少它必定减分。优先写具体感受，避免猜档。条件反应涉及明确类别时还须选有对应类别的同业评分，声称改变须引起点和本人回应。没有充分依据就省略该条。""")
+        if spec['prediction'].get('type') != 'null':
+            rules.append("""把相邻同业调查按时点比较。去掉同一时点的重复，缺分或冲突处不跨过，分清分值变动、类别变化、变后返回。区别调查分数与反馈附分。留意原话与分数不一致，禁止猜成同一订单。
+若拟偏离最近类别，找最近有分调查时点或之后本人说过的具体变化或改口，检查相反证据，分别选取最近同业调查评分与原话。不把一般情绪、同业常识、某一属性的满意或假设情景当作整体转向。只有评分变化时至多作未校准外推，不能宣称本人态度已变。""")
     return '\n'.join(rules)+'\n'+sr.MAP_INSTRUCTIONS
 
 
@@ -332,12 +344,12 @@ def render(evidence,wire,level=None,industry=None):
 def precheck(evidence,wire,level=None,industry=None,*,scope=None,generation=POLICY):
     has_stat=scope=='frequency' and 'T001' in sr.lookup(evidence)
     policy = generation_schema(scope, level, has_stat=has_stat,policy=generation)['properties'] if scope else None
-    payout=scope=='complaint' and generation==POLICY
+    payout=scope=='complaint' and generation in PAYOUT_POLICIES
     require(isinstance(wire,dict) and set(wire)==set(empty()), 'Decision global fields differ')
     require(type(wire['protocol_version']) is int and wire['protocol_version']==5, 'Expected decision protocol 5')
     base=empty();base['unknowns']=copy.deepcopy(wire['unknowns']) or ['no_supported_estimate']
     validate(evidence,base,level,industry)
-    dual_gap=(generation==POLICY and scope in ('experience','general') and
+    dual_gap=(generation in PAYOUT_POLICIES and scope in ('experience','general') and
               set(COMPLAINT_GAPS)<=set(base['unknowns']))
     require(all(isinstance(wire[g],list) and len(wire[g])<=GROUP_LIMITS[g] for g in GROUPS) and isinstance(wire['facts'],list) and len(wire['facts'])<=4, 'Decision global arrays differ')
     require(sum(len(wire[g]) for g in GROUPS)+int(wire['prediction'] is not None)<=6, 'Too many components')

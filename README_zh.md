@@ -2,7 +2,13 @@
 
 ## v2027 预览版
 
-[个体记忆版 Skill](skills/authentic-user-v2027/README.md) 已更新到 `2027.0.0-alpha.5`：事实选取原字段，推断单列前提、竞争解释及外部更新条件，统一生成引用。同8人回归已完整执行 **128/128次，本地完整性审计通过**，无重试、无付费回退；两组引用结构均通过，但记忆组72条推断中仍有6条仅部分支持。**已可作为研究辅助工具试用，真人模拟效果未获独立验证。** 弃答、用户配对、重复目标敏感性及限制见[本轮公开报告](skills/authentic-user-v2027/references/pilot-20261029.md)；真实档案与凭证留本地，[旧轮执行偏离](skills/authentic-user-v2027/references/pilot-20261026.md)继续保留。下方保留原版使用说明。
+[下载 alpha.22](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.22) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
+
+**现阶段适合查证据、准备真人访谈和设计追问。** [alpha.22](skills/authentic-user-v2027/references/personal-alpha22.md) 对个人判断逐项核对说话人、范围与反应方向。已有 193 条判断经开发 AI 复核，旧流程保留的 177 条中有 67 条部分支持，新字段检查在旧材料中标出其中 55 条。独立人工评分和新用户对照仍待完成。
+
+[上一批 8 人试验](skills/authentic-user-v2027/references/pilot-20261216.md)使用原先冻结的 alpha.16，16 个态度题位置在审核后命中 10 个，沿用最近调查为 12 个。未证明有个人预测优势。[三组研究工具与历史诊断](research/v2027/diagnostics.md)和安装包分开。常规访谈使用宿主模型，历史时间线与频次统计可仅在本机运行。真实档案与凭证不随包分发。
+
+## 原版说明
 
 > **基于 54,000+ 真实用研场景的 AI 虚拟用户系统**
 > 不是让 GPT 扮演用户，而是从真实数据中"重建"用户。

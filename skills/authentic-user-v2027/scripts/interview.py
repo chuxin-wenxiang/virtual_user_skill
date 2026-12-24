@@ -83,9 +83,9 @@ def candidate(bundle,scope,original):
     audit['after_scope_wire_sha256']=audit.pop('original_wire_sha256')
     audit['original_wire_sha256']=vw.digest(original['wire_answer'])
     task=dr.outbound_task(bundle['evidence'],payload,bundle['capability']['level'],bundle.get('industry_filter'),
-                          payout=scope=='complaint')
+                          payout=scope=='complaint',personal=dp.version_policy(bundle['skill_version'])==dp.POLICY)
     task['question']=bundle['question']
-    policy=dr.INSTRUCTIONS
+    policy=dr.instructions(dp.version_policy(bundle['skill_version']))
     if bundle['skill_version'] in fp.CITATION_VERSIONS:
         policy+=('\n报告会按分句标注 source_refs。只列该分句实际用到的字段，别逐句照抄候选清单。'
                  '日期可单列在时间分句，不能单独支持经历或偏好。'

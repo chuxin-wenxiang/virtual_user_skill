@@ -1,6 +1,8 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.21` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.22` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+
+**[alpha.22 的个人依据与评分变化](references/personal-alpha22.md)**。从旧试验逐条复核 193 条判断，机器保留的 177 条中有 67 条仅获部分支持。用实际引用离线回放，字段检查可标出其中 55 条。新版另由宿主核对说话人、范围和反应方向。独立双人人评与新三组试验仍待完成。
 
 **先看一份[合成访谈](examples/interview-demo.md)**。用户谈到退改条件和付款总价，材料能支持两个关注点，但不足以判定谁排第一。脚本按引用提取历史原话，报告清楚区分当时说过的内容、AI 这次的推断、未知和建议追问。
 
@@ -23,13 +25,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.21) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.22) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.21.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.22.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.21.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.22.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
@@ -48,6 +50,15 @@ cat outputs/first-demo/interview.md
 ```bash
 python3 scripts/replay_updates.py --dir outputs/changes
 cat outputs/changes/change-demo.md
+```
+
+## 只查历史评分的变化
+
+[合成时间线](examples/timeline-demo.md)有三次同业调查，分数从 6 到 8 再到 9。三条反馈附分不重复计入。查历史不需要模型。替换资料和窗口见[操作步骤](references/personal-alpha22.md)。
+
+```bash
+python3 scripts/attitude_timeline.py demo --dir outputs/timeline-demo
+cat outputs/timeline-demo/timeline.md
 ```
 
 ## 同一道题问两次，依据有没有变
@@ -93,7 +104,7 @@ python3 scripts/interview.py start --dir "$D" --profiles-dir examples/profiles -
 ```
 
 1. 宿主读取 `prompt.txt`，依 `answer.template.json` 保存原始 `answer.json`。执行 `python3 scripts/interview.py review --dir "$D"`，检查 `precheck.json`。不要覆盖原回答。
-2. 宿主只按 `review-prompt.txt` 审核实际引用的完整来源，保存 `review.json`。执行 `python3 scripts/interview.py finish --dir "$D"`。
+2. 宿主只按 `review-prompt.txt` 审核实际引用的完整来源。带 `personal_check_for` 的任务还需对每个条目提交[个人依据核对](references/personal-alpha22.md)，保存 `review.json`。执行 `python3 scripts/interview.py finish --dir "$D"`。
 3. 执行 `python3 scripts/interview.py verify --dir "$D"`。阅读 `interview.md`。若状态为 `pending`，脚本退出 2，报告只呈现可保留部分。其他错误时停止并检查材料。
 4. 通过只表明本机重算一致。支持不足、错误撤回和人工分歧仍需核查。分享时另行脱敏，避免传输完整证据包。低层旧入口及 v5 契约见[协议说明](references/decision-20261031.md)。
 
