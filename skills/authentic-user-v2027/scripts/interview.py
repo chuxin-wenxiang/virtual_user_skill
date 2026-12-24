@@ -94,6 +94,9 @@ def candidate(bundle,scope,original):
                  '不确定是谁的经历、谁的要求或适用时间时，按本分句的实际问题标出，不替候选改写。')
     if bundle['skill_version'] in au.REPORT_CONTEXT_VERSIONS and scope != 'complaint':
         policy += '\n' + ic.REVIEW
+    if bundle['skill_version'] in au.UPDATE_VERSIONS and scope in ('priority','attitude'):
+        from experience_update import REVIEW
+        policy += '\n' + REVIEW
     prompt=(policy+'\n审核结构\n'+json.dumps(dr.bound_schema(task) if current else dr.schema(),ensure_ascii=False)
             +'\n审核任务\n'+json.dumps(task,ensure_ascii=False))
     if current:

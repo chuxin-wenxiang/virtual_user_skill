@@ -2,15 +2,19 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.23](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.23) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.24](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.24) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
+
+[Alpha.24](skills/authentic-user-v2027/references/update-alpha24.md) compares [earlier and added evidence](skills/authentic-user-v2027/examples/update-demo.md) within one industry. [Two reviewed interviews](skills/authentic-user-v2027/examples/updated-interviews-demo.md) show which claims cite new information, which rely on old records and which still need confirmation from the person. Neither a rating change nor a new request from a companion establishes a change of mind.
+
+In the [new 24-person time comparison](research/v2027/results-time-update.md), adding feedback from the latest survey time yielded 58 correct estimates in 72 slots, up from 52. All six gains came from fewer abstentions. The model abstained for all three people whose later feedback changed category. The latest survey and historical mode scored 63 and 66 respectively. All 216 explanations passed the format check. Independent assessment of their meaning is pending.
 
 [Alpha.23](skills/authentic-user-v2027/references/contrast-alpha23.md) pairs each supported personal hypothesis with its reviewed quotes. The [attitude report](skills/authentic-user-v2027/examples/attitude-demo.md) separates earlier, simultaneous and later feedback, and flags claims that may exceed their citations. These changes have been checked offline. Their effect on new interviews remains untested.
 
 [Alpha.22](skills/authentic-user-v2027/references/personal-alpha22.md) checks who expressed a preference, how strong the evidence is and whether the source supports the proposed response. A [local timeline](skills/authentic-user-v2027/examples/timeline-demo.md) shows adjacent survey scores, including gaps and reversals. An AI development review of 193 prior judgments found 67 partially supported among 177 retained. Replaying the new field checks flagged 55 of those 67. Independent human review is pending.
 
-In the [24-person, three-condition study](research/v2027/results-20261224.md), adding quotes to dated ratings yielded 60 correct estimates out of 72 planned positions, versus 59 without quotes and 66 for the last rating alone. Both conditions missed both category changes. Of 216 explanation attempts, 149 violated the required direction format. Independent ratings of the explanations are pending. This study used a short research prompt frozen with alpha.21.
+In the [previous 24-person, three-condition study](research/v2027/results-20261224.md), adding quotes to dated ratings yielded 60 correct estimates out of 72 planned positions, versus 59 without quotes and 66 for the last rating alone. Both conditions missed both category changes. Of 216 explanation attempts, 149 violated the required direction format. Independent ratings of the explanations are pending. This study used a short research prompt frozen with alpha.21.
 
 In the [earlier eight-person trial](skills/authentic-user-v2027/references/pilot-20261216.md), all 16 raw forecasts repeated the last rating category. Ten of 16 planned forecasts were correct after review, compared with 12 for the last rating alone. The trial used frozen alpha.16 code. [Alpha.20](skills/authentic-user-v2027/references/evidence-first-alpha20.md) withholds computed controls during generation, flags unsupported preferences for follow-up and isolates conflicting estimates. [Alpha.21](skills/authentic-user-v2027/references/complaint-alpha21.md) separates reported compensation from refunds, requests and unrelated charges. Read the [synthetic example](skills/authentic-user-v2027/examples/complaint-demo.md). Independent validation is pending.
 
@@ -21,6 +25,7 @@ cd skills/authentic-user-v2027
 python3 scripts/interview.py demo --dir outputs/first-demo
 python3 scripts/frequency.py demo --dir outputs/frequency-demo
 python3 scripts/attitude_timeline.py demo --dir outputs/timeline-demo
+python3 scripts/experience_update.py demo --dir outputs/history-update
 python3 scripts/replay_updates.py --current-report --dir outputs/citation-demo
 python3 scripts/interview_repeat.py demo --dir outputs/repeat-demo
 ```

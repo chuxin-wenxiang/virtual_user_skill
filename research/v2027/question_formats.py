@@ -26,18 +26,21 @@ def _verified_spec(key, prompts):
     for row in key["rows"]:
         slot, q, arm = (row[f] for f in ("slot", "question", "arm"))
         et.require(isinstance(slot, str) and slot in prompts and slot not in entries
-                   and q in schema and arm in et.ARMS, "Missing or repeated position")
+                   and q in schema and arm in et.arms_for(key), "Missing or repeated position")
         text = prompts[slot]
         et.require(isinstance(text, str) and text.startswith(questions.prefix(q)) and
                    et.vw.text_digest(text) == row["prompt_sha256"] and
                    row.get("schema_sha256") == et.digest(schema[q]),
                    "Prompt does not match the requested question")
+        if et.design(key):
+            et.require(text.startswith(questions.prefix(q) + et.history.instructions(q) + "\n"),
+                       "Missing time-comparison instructions")
         cell = (row["person"], q, arm, row["repeat"])
         et.require(row["person"] in key["controls"] and et.integer(row["repeat"], 1, et.REPS)
                    and not counts[cell], "Unknown or repeated grid position")
         counts[cell] += 1
         entries[slot] = [row["prompt_sha256"], et.digest(schema[q])]
-    n = len(key["controls"]) * len(schema) * len(et.ARMS) * et.REPS
+    n = len(key["controls"]) * len(schema) * len(et.arms_for(key)) * et.REPS
     et.require(n > 0 and len(entries) == n and entries.keys() == prompts.keys(), "Incomplete position grid")
     return {"version": VERSION, "synthetic": key["synthetic"], "manifest_sha256": et.digest(key),
             "formats": schema, "per_slot": entries}
@@ -103,7 +106,7 @@ def review_cues(key, raw, saved):
     _check_study(key, raw, saved)
     answers = {r["slot"]:r["answer"] for r in raw["responses"]}
     out = {a: {s: {"positions":0, "with_reason":0, "grade_cue":0}
-               for s in ("answered","abstained","invalid","missing")} for a in et.ARMS}
+               for s in ("answered","abstained","invalid","missing")} for a in et.arms_for(key)}
     for r in key["rows"]:
         if r["question"] != "Q3":
             continue
@@ -123,7 +126,7 @@ def format_audit(key, raw, saved):
     """Count invalid responses by their first rejection. Preserve the original denominator."""
     _check_study(key, raw, saved)
     answer = {v["slot"]: v for v in raw["responses"]}
-    groups = {q: {a: Counter() for a in et.ARMS} for q in et.QUESTIONS}
+    groups = {q: {a: Counter() for a in et.arms_for(key)} for q in et.QUESTIONS}
     for row in key["rows"]:
         slot, q = row["slot"], row["question"]
         out = groups[q][row["arm"]]

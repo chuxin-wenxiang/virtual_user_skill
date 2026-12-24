@@ -32,6 +32,7 @@ ATTITUDE_CONTRASTS = PAIRS + tuple(product(ARMS, CONTROLS))
 def dataset(key, raw, saved, targets, prompts):
     """Make missingness explicit, verify the entire paired grid, and drop unneeded data."""
     et.check_seal(key, raw, saved)
+    require(not et.design(key), "Use update_diagnostics for the time comparison")
     people = sorted(key["controls"])
     require(people and set(targets) == set(people)
             and all(t["direction"] in CHOICES and isinstance(t["text"], str) for t in targets.values()),
@@ -200,7 +201,7 @@ def choice(delta):
     return 0.5 if delta is None or abs(delta) <= EPS else float(delta > 0)
 
 
-def match(vectors, pairs, peers):
+def match(vectors, pairs, peers, *, methods=METHODS, comparisons=None):
     """Direct comparisons, whole-pair exchange and joint successes have distinct denominators."""
     require(set(vectors)==set(peers), "Missing peer list")
     used = [p for pair in pairs for p in pair]
@@ -211,7 +212,10 @@ def match(vectors, pairs, peers):
         require(p not in others and len(others)==len(set(others)) and
                 all(q in peers and p in peers[q] for q in others), "Asymmetric peer list")
     out, effects, joint_effects = {}, {}, {}
-    for method in METHODS:
+    require(methods and len(set(methods)) == len(methods) and
+            all(all(k in v["streams"] and len(v["streams"][k]) == REPS for k in methods)
+                for v in vectors.values()), "Incomplete paired streams")
+    for method in methods:
         cache = {}
         def margin(x,y,i):
             if (x,y,i) not in cache:
@@ -266,7 +270,8 @@ def match(vectors, pairs, peers):
                        "all_peer_people": len(eligible), "all_peer_score": mean(eligible) if eligible else None}
         effects[method] = dict(enumerate(score))
         joint_effects[method] = dict(enumerate(joint))
-    contrasts = PAIRS + tuple(("text", b) for b in HISTORIES)
+    contrasts = PAIRS + tuple(("text", b) for b in HISTORIES) if comparisons is None else comparisons
+    require(all(a in effects and b in effects for a,b in contrasts), "Unknown comparison method")
     return {"pairs": len(pairs), "unpaired_people": len(vectors)-2*len(pairs), "methods": out,
             "paired": et.contrast(effects, contrasts) if pairs else None,
             "both_win_paired": et.contrast(joint_effects, contrasts) if pairs else None}

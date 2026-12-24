@@ -15,6 +15,7 @@ from comparison import ROOT, au, vw, digest, require, cp, ab
 import frequency
 import decision_protocol as dp
 import evidence_questions as questions
+import history_update as history
 
 
 VERSION = questions.PROTOCOL
@@ -41,8 +42,23 @@ def sample_spec():
             "people": [{"buyer_id": "demo-rich", "industry": "domestic_hotel", "cutoff": "2025-09-25T10:00:00+08:00"}]}
 
 
+def design(key):
+    if "design" not in key:
+        return None
+    require(key["design"]==history.DESIGN, "Unrecognized contrast design")
+    return history.DESIGN
+
+
+def arms_for(key):
+    return history.ARMS if design(key) else ARMS
+
+
+def pairs_for(key):
+    return history.PAIRS if design(key) else PAIRS
+
+
 def participants(spec, demo):
-    fields(spec, "seed model max_prompt_chars max_output_tokens exclude people")
+    fields(spec, "seed model max_prompt_chars max_output_tokens exclude people" + (" design" if design(spec) else ""))
     require(isinstance(spec["seed"], str) and re.fullmatch(r"[\w-]{8,64}", spec["seed"]),
             "Choose a stable local study seed")
     model = spec["model"]
@@ -115,8 +131,10 @@ def guard_identity(person, archive, view):
             require(token.casefold() not in s.casefold(), "A known identifier appears in a tag or verbatim")
 
 
-def request(view, question):
-    return questions.prefix(question) + au.canonical(view)
+def request(view, question, layout=None):
+    require(layout in (None, history.DESIGN), "Unknown question layout")
+    extra = history.instructions(question)+"\n" if layout else ""
+    return questions.prefix(question) + extra + au.canonical(view)
 
 
 def build(spec, root, nonce, demo=False):
@@ -125,7 +143,9 @@ def build(spec, root, nonce, demo=False):
     roster = participants(spec, demo)
     prompts, rows, controls, archives = {}, [], {}, {}
     schemas = questions.schemas()
-    order = list(ORDERS)
+    layout = design(spec)
+    arms = arms_for(spec)
+    order = list(permutations(arms))
     random.Random(spec["seed"]).shuffle(order)
     for index, person in enumerate(roster):
         identifier = f"P{index+1:03d}"
@@ -134,15 +154,16 @@ def build(spec, root, nonce, demo=False):
         # the study even though no held-out material enters the model prompts.
         archives[identifier] = digest([nonce, archive])
         require((archive.get("synthetic") is True) == demo, "Real and synthetic inputs cannot be combined")
-        panels, controls[identifier] = project(archive, person["industry"], person["cutoff"])
-        guard_identity(person, archive, panels["text"])
+        project_view = history.project if layout else project
+        panels, controls[identifier] = project_view(archive, person["industry"], person["cutoff"])
+        guard_identity(person, archive, panels[arms[-1]])
         for j, q in enumerate(QUESTIONS):
             for k in range(REPS):
                 # Three cyclic rotations give every condition one exposure in each position.
                 seq = order[(index+j) % len(order)]
                 for pos, arm in enumerate(seq[k:]+seq[:k]):
                     slot = digest([nonce, identifier, q, k, pos])[:24]
-                    prompt = request(panels[arm], q)
+                    prompt = request(panels[arm], q, layout)
                     require(len(prompt) <= spec["max_prompt_chars"], "One arm exceeds budget. Do not truncate or drop it")
                     require(slot not in prompts, "Repeated task ID")
                     prompts[slot] = prompt
@@ -161,6 +182,11 @@ def build(spec, root, nonce, demo=False):
            "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (
                Path(__file__), Path(au.__file__), Path(frequency.__file__), Path(cp.__file__),
                Path(dp.__file__), Path(ab.__file__), Path(vw.__file__), Path(questions.__file__), TEMPLATE)}}
+    if layout:
+        key["design"] = layout
+        for source in (history, history.update):
+            path = Path(source.__file__)
+            key["source_sha256"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     require(len(au.canonical(key).encode("utf-8")) <= 8*1024*1024, "Manifest exceeds file budget")
     return key, prompts
 
@@ -183,7 +209,7 @@ def publish_inputs(folder, inputs):
     for slot, prompt in prompts.items():
         au.write_new(tasks / (slot+".txt"), prompt)
     au.write_new(folder / "study.private.json", au.canonical(key))
-    return {"protocol": VERSION, "people": len(key["controls"]), "planned": len(prompts), "manifest_sha256": digest(key),
+    return {"protocol": VERSION, **({"design":key["design"]} if design(key) else {}), "people": len(key["controls"]), "planned": len(prompts), "manifest_sha256": digest(key),
             "synthetic": key["synthetic"], "model_calls": 0}
 
 
@@ -209,6 +235,7 @@ def valid_answer(row, item):
     fields(item, "direction reason refs")
     direction, text, refs = item["direction"], item["reason"], item["refs"]
     require(row["question"] in QUESTIONS, "Unknown question")
+    require(row.get("arm") in (*ARMS, *history.ARMS), "Unknown evidence arm")
     q2 = row["question"] == "Q2"
     require(direction in (*CHOICES, "unknown") if q2 else direction is None, "Invalid direction")
     require(isinstance(text, str) and len(text) <= 160 and text.strip() == text and
@@ -218,7 +245,7 @@ def valid_answer(row, item):
             "Bad or missing source reference")
     require(bool(text) == bool(refs) and (not q2 or bool(text) == (direction != "unknown")),
             "Abstention and explanation disagree")
-    require(not text or row["arm"] == "text" or any(not s.startswith("V") for s in refs),
+    require(not text or row["arm"] in ("text", *history.ARMS) or any(not s.startswith("V") for s in refs),
             "Feedback dates alone cannot support a reason")
     return "answered" if text else "abstained"
 
@@ -231,6 +258,7 @@ def seal(key, responses):
     require(all(r["question"] in bindings and
                 r.get("schema_sha256") == bindings[r["question"]] for r in key["rows"]),
             "Answers are bound to a different question schema")
+    require(all(r["arm"] in arms_for(key) for r in key["rows"]), "Arms do not match design")
     fields(responses, "manifest_sha256 synthetic responses")
     require(responses["manifest_sha256"] == digest(key) and responses["synthetic"] is key["synthetic"],
             "Responses do not belong to this study")
@@ -320,7 +348,7 @@ def source_deck(key, responses, saved, prompts, salt):
         q = row["question"]
         require(vw.text_digest(prompts[slot]) == row["prompt_sha256"], "Changed prompt")
         view = json.loads(prompts[slot].rsplit("\n",1)[1])
-        require(request(view, q) == prompts[slot], "Prompt cannot be reconstructed")
+        require(request(view, q, design(key)) == prompts[slot], "Prompt cannot be reconstructed")
         book = {}
         for v in view["tag_times"]:
             book[v["ref"]] = f"问卷标签　{v['tag']}　出现于 {v['timestamps']} 个不同调查时点"
@@ -423,18 +451,22 @@ def summarize(key, responses, saved, targets, ratings, support=None):
               "target_sha256": digest(targets), "target_at_cutoff": "scored_verbatim", "ratings_received": ratings is not None,
               "independence_verified": False, "source_support_assessed": support is not None, "model_calls_by_tool": 0,
               "provider_receipts_verified": False, "all_positions_returned": "missing" not in saved["states"].values()}
+    methods, comparisons = arms_for(key), pairs_for(key)
+    controls_to_compare = ("previous","latest","mode") if design(key) else ("latest","mode")
+    if design(key):
+        report["design"] = key["design"]
     for q in QUESTIONS:
         vectors, arms, supported_vectors = {}, {}, {}
         if q == "Q2":
             actual = [targets[p]["direction"] for p in people for _ in range(REPS)]
-            for name in ("latest", "mode"):
+            for name in controls_to_compare:
                 vec = {p: int(controls[p][name] == targets[p]["direction"]) for p in people}
                 vectors[name] = vec
                 arms[name] = {"correct": sum(vec.values())*REPS,
                               "classified": sum(controls[p][name] in CHOICES for p in people)*REPS,
                               "hit": mean(vec.values()),
                               **category_rates(actual, [controls[p][name] for p in people for _ in range(REPS)])}
-        for arm in ARMS:
+        for arm in methods:
             states, by_person = Counter(), defaultdict(list)
             eq_latest = Counter(dict.fromkeys(("matches", "deviations", "changed_correct", "changed_planned",
                                              "lost_to_absence", "lost_to_change", "no_baseline"), 0))
@@ -515,9 +547,9 @@ def summarize(key, responses, saved, targets, ratings, support=None):
                 result.update(theme_points=mean(points.values()), disagreement=disagreement,
                               at_least_one_undecided=undecided)
             arms[arm] = result
-        pairs = PAIRS if q == "Q3" else PAIRS + tuple((a, b) for a in ARMS for b in ("latest", "mode"))
+        pairs = comparisons if q == "Q3" else comparisons + tuple((a,b) for a in methods for b in controls_to_compare)
         report[q] = {"arms": arms, "paired": contrast(vectors, pairs) if vectors else None,
-                     "fully_supported_paired": contrast(supported_vectors, PAIRS) if supported_vectors else None}
+                     "fully_supported_paired": contrast(supported_vectors, comparisons) if supported_vectors else None}
     return report
 
 
@@ -526,18 +558,18 @@ def demo_responses(key):
     require(key["synthetic"] is True, "Demo only")
     rows = []
     for r in key["rows"]:
-        if r["repeat"] == 3 and r["arm"] == "tags":
+        if r["repeat"] == 3 and r["arm"] == arms_for(key)[0]:
             continue
-        answer = {"direction": None, "reason": ("可能在意预订前能否看清改期条件。" if r["arm"] == "text" else "可能在意付款前能否看清价格。"),
-                  "refs": ["V001" if r["arm"] == "text" else "T001"]}
+        answer = {"direction": None, "reason": ("可能在意预订前能否看清改期条件。" if r["arm"] == arms_for(key)[2] else "可能在意付款前能否看清价格。"),
+                  "refs": ["V001" if r["arm"] == arms_for(key)[2] else "T001"]}
         if r["question"] == "Q2":
-            if r["arm"] == "time" and r["repeat"] == 2:
+            if r["arm"] == arms_for(key)[1] and r["repeat"] == 2:
                 answer = {"direction": "unknown", "reason": "", "refs": []}
             else:
                 answer["refs"] = ["T002"]
                 answer["direction"] = "detractor"
                 answer["reason"] = "可能担心更改日期时遇到限制。"
-        elif r["arm"] == "time":
+        elif r["arm"] == arms_for(key)[1]:
             answer["refs"] = ["V999"]
         rows.append({"slot": r["slot"], "prompt_sha256": r["prompt_sha256"], "model": key["model"],
                      "output_tokens": 45, "response_id": "demo-"+r["slot"], "answer": answer})
@@ -646,6 +678,8 @@ def run(args):
     folder = private(args.dir)
     if demo:
         spec, root = sample_spec(), ROOT/"skills/authentic-user-v2027/examples/profiles"
+        if getattr(args,"time_update",False):
+            spec["design"] = history.DESIGN
     else:
         checked_file(args.spec)
         spec, root = au.read_object(args.spec), args.profiles_dir
@@ -701,6 +735,8 @@ def main(argv=None):
     for cmd in ("demo", "stage", "verify", "seal", "sources", "deck", "report"):
         p = cmds.add_parser(cmd)
         p.add_argument("--dir", type=Path, required=True)
+        if cmd == "demo":
+            p.add_argument("--time-update", action="store_true", help="Use the three visible time windows")
         if cmd != "demo":
             p.add_argument("--spec", type=Path, required=True)
             p.add_argument("--profiles-dir", type=Path, required=True)

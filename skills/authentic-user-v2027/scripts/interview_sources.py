@@ -19,6 +19,9 @@ def assess(bundle, checked, review, *, scope=None):
                      personal=dp.version_policy(version)==dp.POLICY)
     if version in au.REPORT_CONTEXT_VERSIONS and scope != 'complaint':
         audit['interview_context'] = ic.context(bundle, wire, audit['reviewed_sources'])
+    if version in au.UPDATE_VERSIONS and scope in ('priority', 'attitude', None):
+        from experience_update import reviewed_details
+        audit['experience_update'] = reviewed_details(bundle, wire, audit['reviewed_sources'])
     return wire, audit
 
 

@@ -25,7 +25,7 @@ def _grid(key, raw, saved):
         require(et.integer(row["repeat"], 1, et.REPS) and cell not in cells,
                 "Duplicate or invalid position")
         cells[cell] = row["slot"]
-    expected = set(product(key["controls"], et.QUESTIONS, et.ARMS, range(1, et.REPS+1)))
+    expected = set(product(key["controls"], et.QUESTIONS, et.arms_for(key), range(1, et.REPS+1)))
     require(expected and cells.keys() == expected and len(set(cells.values())) == len(cells),
             "Incomplete or ambiguous planned grid")
     require(set(cells.values()) == saved["states"].keys(), "Non-matching seal")
@@ -55,7 +55,7 @@ def describe(key, raw, saved):
            "synthetic": key["synthetic"], "manifest_sha256": digest(key), "seal_sha256": digest(saved)}
     for q in et.QUESTIONS:
         out[q] = {}
-        for a, b in et.PAIRS:
+        for a, b in et.pairs_for(key):
             people, rounds = Counter(), Counter()
             common_round = all_rounds = 0
             for pairs in _partition(key, saved, cells, q, a, b):
@@ -103,7 +103,7 @@ def verified_contributions(folder, key, raw, saved, targets, themes, sources):
     total = len(key["controls"]) * et.REPS
     result = {"synthetic": key["synthetic"], "posthoc": True, "independence_verified": False,
               "original_report_sha256": digest(summary), "planned_per_arm": total, "Q3": {}}
-    for a, b in et.PAIRS:
+    for a, b in et.pairs_for(key):
         name = a+"-minus-"+b
         by_person, by_round = defaultdict(int), defaultdict(int)
         for pairs in _partition(key, saved, cells, "Q3", a, b):

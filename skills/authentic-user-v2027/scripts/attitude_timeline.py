@@ -174,6 +174,8 @@ def run(action, directory, profiles, buyer_id, industry, cutoff, since=None):
         saved = au.read_object(existing)
         legacy = saved.get('skill_version') == '2027.0.0-alpha.22' and saved.get('method') == LEGACY
     data = timeline(archive, industry, cutoff, since, legacy=legacy)
+    if action == 'verify' and saved.get('method') == METHOD and saved.get('skill_version') == '2027.0.0-alpha.23':
+        data['skill_version'] = saved['skill_version']
     if action == 'build':
         dest = new_dir(dest)
         au.write_new(dest/'subject-check.json', au.canonical(subject_check(buyer_id, secrets.token_hex(16)))+'\n')

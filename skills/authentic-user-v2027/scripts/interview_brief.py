@@ -210,6 +210,7 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
                 line+='\n  - 历史原话 〔'+ref+'〕　'+when+'　'+plain(book[ref]['value'])
                 shown_quotes.add(ref)
         return line
+    update = pre['trace'].get('experience_update')
     leads=[link for link in links or [] if link.get('support')=='lead_only']
     for kind,title in (('topic_hypothesis','可能的关注点 · AI 推断'),('conditional_forecast','条件反应 · AI 推断'),
                        ('source_summary','对历史记录的概括')):
@@ -285,6 +286,9 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
         if hints:
             lines.extend(['','## 给访谈员的核实提示','','先听本人自由回忆，再按需核对原话。不要先读出 AI 推断。',''])
             lines.extend('- '+hint for hint in hints)
+    if update:
+        from experience_update import interview_notes
+        section('核对新增经历与个人条件', interview_notes(update))
     selected.update(dict.fromkeys(wire['facts']))
     fields=[]
     for ref in sorted(selected):
