@@ -7,6 +7,7 @@ from pathlib import Path
 
 import authentic_user as au
 import decision_protocol as dp
+import interview_context as ic
 import source_registry as sr
 from validation_workflow import require
 
@@ -94,7 +95,10 @@ def evidence_first(bundle, scope):
     level = bundle['capability']['level']
     # Keep the complete signed bundle on disk. Do not cue a specific forecast.
     shown = {k:v for k,v in bundle.items() if k!='derived_summary'}
-    return (dp.generation_policy(scope,level,policy=dp.version_policy(bundle['skill_version']))
+    instructions = dp.generation_policy(scope,level,policy=dp.version_policy(bundle['skill_version']))
+    if bundle['skill_version'] in au.REPORT_CONTEXT_VERSIONS and level == 'individual_memory' and ic.host_rules(scope):
+        instructions += '\n' + ic.host_rules(scope)
+    return (instructions
             + '\n输出一个绑定包，含 bundle_sha256、answer_mode、wire_answer。按档位使用 simulation、facts_summary 或 insufficient_evidence。wire_answer 结构如下。\n'
             + json.dumps(guided_schema(bundle,scope),ensure_ascii=False,indent=2)
             + '\n来源目录\n'+json.dumps(sr.catalogue(bundle['evidence']),ensure_ascii=False)
@@ -104,7 +108,7 @@ def evidence_first(bundle, scope):
 
 def guided(bundle, scope):
     """Host entry point. Keep scoped() for replay of the earlier speaker-swap test."""
-    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21',au.VERSION},
+    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22',au.VERSION},
             'Rebuild a current bundle for a scoped complaint interview')
     if bundle['skill_version'] in EVIDENCE_FIRST_VERSIONS:
         require(scope in SCOPES, 'Choose an explicit interview scope')

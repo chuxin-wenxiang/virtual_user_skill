@@ -3,6 +3,7 @@ import authentic_user as au
 import decision_review as dr
 import decision_protocol as dp
 import focus_prompt as fp
+import interview_context as ic
 
 # Compatibility for local, read-only alpha.18–19 citation audits.
 _source_link = dr._source_link
@@ -12,10 +13,13 @@ CONTINUATION = dr.CONTINUATION
 
 def assess(bundle, checked, review, *, scope=None):
     version = bundle['skill_version']
-    return dr.assess(bundle['evidence'], checked, review, bundle['capability']['level'],
+    wire, audit = dr.assess(bundle['evidence'], checked, review, bundle['capability']['level'],
                      bundle.get('industry_filter'), citations=version in fp.CITATION_VERSIONS,
                      evidence_first=version in fp.EVIDENCE_FIRST_VERSIONS, payout=scope=='complaint',
                      personal=dp.version_policy(version)==dp.POLICY)
+    if version in au.REPORT_CONTEXT_VERSIONS and scope != 'complaint':
+        audit['interview_context'] = ic.context(bundle, wire, audit['reviewed_sources'])
+    return wire, audit
 
 
 def probes(links, book, rows):

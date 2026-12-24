@@ -14,11 +14,12 @@ from pathlib import Path
 import re
 import sys
 
-VERSION = "2027.0.0-alpha.22"
-EVIDENCE_FIRST_VERSIONS = {"2027.0.0-alpha.20", "2027.0.0-alpha.21", VERSION}
-SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", VERSION}
-DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", VERSION}
-CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", VERSION}
+VERSION = "2027.0.0-alpha.23"
+REPORT_CONTEXT_VERSIONS = {VERSION}
+EVIDENCE_FIRST_VERSIONS = {"2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", VERSION}
+SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", VERSION}
+DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", VERSION}
+CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", VERSION}
 LOCAL_TZ = timezone(timedelta(hours=8))
 INDUSTRIES = {
     "airplane": "国内机票", "domestic_hotel": "国内酒店",

@@ -8,6 +8,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FILES = {
+    "scripts/interview_context.py", "tests/test_interview_context.py",
+    "references/contrast-alpha23.md", "examples/attitude-demo.md",
     "scripts/attitude_timeline.py", "tests/test_attitude_timeline.py", "examples/timeline-demo.md",
     "tests/test_personal_evidence.py", "references/personal-alpha22.md",
     "tests/test_complaint.py", "references/complaint-alpha21.md", "examples/complaint-demo.md",

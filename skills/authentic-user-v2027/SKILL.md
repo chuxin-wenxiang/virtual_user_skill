@@ -2,7 +2,7 @@
 name: authentic-user-v2027
 description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、核对同业评分变化和改口、统计个人历史标签或指定词频次、核对原话与推断、比较同一人重复回答的差异，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.22"
+  version: "2027.0.0-alpha.23"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -18,7 +18,7 @@ metadata:
 
 在 Skill 目录使用 Python 3.10+。先区分计数和访谈。**问历史中出现了几次、哪些标签最多、某词在哪些记录出现**，先用[本地频次工具](references/frequency-alpha17.md)，指定一个行业和截止时间，按需指定起始时间和逐字检索词。只需统计时不发起模型请求。列出分母、所有并列项、无记录或未命中的区别。没指定词不能替原话排出完整主题榜。不要拿访谈摘录或 `T001` 冒充全量结果。
 
-**问历史升降档、何时变过、是否回到原档**，按[时间线指南](references/personal-alpha22.md)运行 `python3 scripts/attitude_timeline.py build --dir "$T" --buyer-id USER_ID --industry rental --cutoff 2026-01-01`，把示例行业和时间换成实际范围，`$T` 使用新的私有目录。用同参数把 `build` 换成 `verify`，读 `timeline.md`。只查历史时不调用模型。调查和反馈附分分开。缺分、冲突时不跨过该时点比较。不要把变档称为本人明确改口。
+**问历史升降档、何时变过、是否回到原档**，按[时间线指南](references/personal-alpha22.md)运行 `python3 scripts/attitude_timeline.py build --dir "$T" --buyer-id USER_ID --industry rental --cutoff 2026-01-01`，把示例行业和时间换成实际范围，`$T` 使用新的私有目录。用同参数把 `build` 换成 `verify`，读 `timeline.md`。只查历史时不调用模型。调查和反馈附分分开。缺分、冲突时不跨过该时点比较。对照最近有分调查，区分较早、同时与严格更晚的反馈。说话人、对象、情境和前后立场需由原话核实。不要把变档称为本人明确改口。
 
 需要解释原因或追问时，再单独创建私有访谈目录。不得把统计报告或上轮 AI 解释当作本人新原话。下面的 `$D` 指同一次访谈的目录。
 
@@ -65,8 +65,9 @@ python3 scripts/interview.py verify --dir "$D"
 
 - 主阅读件是 `interview.md`。明确这是 AI 模拟，将历史证据、当前解释、条件反应、未知和建议追问分开。保留能追溯的 F/T 编号。不要把待核实的追问写成用户的决定。若只剩历史摘要，明确当前个人偏好尚未确认。
 - 按[证据与交付规则](references/evidence-first-alpha20.md)及[逐句核源与追问](references/citations-alpha18.md)交付。`lead_only` 不读成第一人称推断，不能用另一条的原话或历史概括补足偏好依据。只使用各分句审核实际采用的字段。同一条判断里的不同分句可以依据不同。`review-audit.json` 的 `reviewed_sources` 记录交付位置和逐句引用。`candidate_only_refs` 只供审计。不能把底层 `answer.final.json` 的所有候选编号直接当作审核依据。
-- 先让本人自由回忆。`priority` 的核实提示供访谈员按需回看该条原话，询问当时是谁的需求和今天是否有变化。不要先读出模拟答案，不要借其他条目的原话引导回答。
-- 态度题额外列 AI 类别估计及最近值、历史众数两个未校准的脚本对照。区分沿用、同向和偏离。偏离时核对估计首句是否选齐最近同业调查评分及该时点或之后的原话，缺失则明示仅供核对。即便引文齐全也要核实是否明确改口。摘录中相邻的时点可能漏掉中间记录。保留弃答。不得把脚本结果、精确引用或格式通过率当作模型预测优势。
+- 按[核对个人差异与态度变化](references/contrast-alpha23.md)交付。先让本人自由回忆。`priority` 的推断与条件反应旁保留实际用到的具体原话，重复引用回指首次出现处。仅一项时询问相似经历中的不同选择。两项共用原话时核实是否只是顺带提及，来源不同时核实本人是否做过取舍。不要先读出模拟答案，不要借其他条目的原话引导回答。
+- 态度题额外列 AI 类别估计及最近值、历史众数两个未校准的脚本对照。区分沿用、同向和偏离。偏离时核对估计首句是否选齐最近同业调查评分及严格更晚的原话，缺失则明示仅供核对。同时点不算后来表态。即便引用齐全也要核实是否是本人明确改口。摘录中相邻的时点可能漏掉中间记录。保留弃答。不得把脚本结果、精确引用或格式通过率当作模型预测优势。
+- 查看 `review-audit.json` 的 `interview_context`。发现“先核对引用范围”，逐句回看同业调查去重时点、比例及分母。补查只作为单列诊断。未知的后续不能作已知事实，不借未引用字段补前提，不根据提示自动改判。
 - `precheck.json`、`review-audit.json`、`answer.final.json` 用于本地审计。非预测题的底层 v5 记录仍可含脚本对照，仅供诊断。按原组件区分预检、语义撤回、边界规则撤下和待复核。`pending` 退出 2，交付时说明未完成部分已隔离。其他错误停止，检查输入，禁止覆盖原件。`verify` 重算文件一致性，不能证明语义或评审独立性。
 - 原话可能包含个人线索，沟通前只保留必要信息。真实用户 ID、私有索引、未经授权的原话和中间文件留在私有目录。
 
@@ -80,8 +81,8 @@ python3 scripts/interview.py verify --dir "$D"
 
 频次工具用旧 56 人本地复核过[计数与范围](references/frequency-alpha17.md)。同一时点同一项只计一次。检索到字面词不能证明本人立场、独立订单数或事件真实性。
 
-普通访谈无需运行批试。[最新 8 人试验](references/pilot-20261216.md)使用 alpha.16 冻结方案，尚未证明新版有预测优势。独立验证另读[本版操作指南](references/validation-alpha16.md)、[实验结果与边界](references/results-alpha16.md)和[套餐适配器](references/chatgpt-plan.md)。预先固定题目、数据切点、评审方法及失败分母，先完成生成、来源审核和来源盲评材料封存，再查看后续目标。每人两次不算两人。此前的标签输入只代表重建对照。v5 单记忆臂与计算基线比较，不能称作原版双臂复现。
+普通访谈无需运行批试。[24 人三组对照](references/contrast-alpha23.md)使用冻结于 alpha.21 的简短研究题，已收齐 432 份回执。两种有评分的条件均漏判两次变档，原因题独立评分待收。[此前 8 人试验](references/pilot-20261216.md)使用 alpha.16 冻结方案，尚未证明新版有预测优势。独立验证另读[本版操作指南](references/validation-alpha16.md)、[实验结果与边界](references/results-alpha16.md)和[套餐适配器](references/chatgpt-plan.md)。预先固定题目、数据切点、评审方法及失败分母，先完成生成、来源审核和来源盲评材料封存，再查看后续目标。每人两次不算两人。此前的标签输入只代表重建对照。v5 单记忆臂与计算基线比较，不能称作原版双臂复现。
 
 仅获本批资料范围明确授权且确认费用路径后才能发起可选外部批试。只用已确认的现有套餐，不读 API Key、不充值、不走付费回退，遇额度或传输错误即停。机器复核与独立人工评审分开记录。当前没有证据证明可替代真人访谈或稳定提高未见用户预测。
 
-兼容读取 alpha.1–alpha.21 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。
+兼容读取 alpha.1–alpha.22 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。

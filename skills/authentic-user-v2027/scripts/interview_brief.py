@@ -11,6 +11,7 @@ import decision_protocol as dp
 import clause_review as cr
 import focus_prompt as fp
 import interview_sources as sources
+import interview_context as ic
 import plan_review as pr
 import source_registry as sr
 from validation_workflow import require
@@ -171,8 +172,11 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
     atoms=dp.units(evidence,wire,bundle['capability']['level'],bundle.get('industry_filter'))
     confidence={'low':'低','medium':'中'}
     links=pre['trace'].get('reviewed_sources')
+    context=pre['trace'].get('interview_context')
+    checks={tuple(c['path']): c for c in context['components']} if context else {}
+    shown_quotes=set()
     by_path={tuple(link['delivered_path']):link for link in links or []}
-    def statement(atom):
+    def sentence(atom):
         suffix='（置信度'+confidence[atom['confidence']]+'）'
         if links is None:
             return plain(atom['text'])+suffix+cite([k['ref'] for k in atom['anchors']])
@@ -186,6 +190,26 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
             span=part.rstrip('，；。、！？\n')
             parts.append(plain(span)+cite(c['source_refs']).lstrip()+plain(part[len(span):]))
         return ''.join(parts)+suffix
+    def statement(atom):
+        line=sentence(atom)
+        if not context:
+            return line
+        path=tuple(atom['path'])
+        check=checks[path]
+        alerts=ic.warnings(check)
+        if alerts:
+            line='**先核对引用范围**　'+''.join(alerts)+'\n  - 待核实的原判断　'+line
+        if atom['kind'] in ('topic_hypothesis','conditional_forecast'):
+            link=by_path[path]
+            for ref in link.get('reviewed_text_refs',[]):
+                if ref in shown_quotes:
+                    line+='\n  - 所引原话见上文 〔'+ref+'〕。'
+                    continue
+                row=rows[book[ref]['evidence_id']]
+                when=plain(au.date_value(row['date']).isoformat(sep=' ').removesuffix('+08:00'))
+                line+='\n  - 历史原话 〔'+ref+'〕　'+when+'　'+plain(book[ref]['value'])
+                shown_quotes.add(ref)
+        return line
     leads=[link for link in links or [] if link.get('support')=='lead_only']
     for kind,title in (('topic_hypothesis','可能的关注点 · AI 推断'),('conditional_forecast','条件反应 · AI 推断'),
                        ('source_summary','对历史记录的概括')):
@@ -200,6 +224,10 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
         title='下次同业评分估计 · 未校准'
         if info and info['comparison'] in ('missing_origin','no_recent_quote'):
             title='偏离最近类别的估计 · 个人依据不足，仅供核对'
+        if (context and info and info['comparison']=='different_with_refs'
+                and (not context['estimate']['includes_origin'] or
+                     not context['estimate']['cited_by_estimate']['later'])):
+            title='偏离最近类别的估计 · 缺少起点或更晚的引用，仅供核对'
         section(title,estimates or ['AI 未给出可交付的类别。'])
         if 'forecast_basis' in pre['trace']:
             basis=pre['trace']['forecast_basis']
@@ -222,6 +250,8 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
             if selection.get('context_audit',{}).get('latest_survey_context',{}).get('status')=='budget_excluded':
                 notes.insert(0,'最新调查超出本次材料上限，不能把选中记录的末次评分当作用户最近的实际评分。')
             section('近期同业调查评分变化',notes)
+            if context:
+                section('有没有更晚的本人表态',ic.time_notes(context))
         for label, card in (('沿用最近一次',rendered['baseline']),('采用历史众数',rendered['history_mode'])):
             values.append(label+'的估计为'+dp.DIRECTIONS.get(card['direction'],'未知')+'。'+cite(card['source_refs']))
         section('脚本对照 · 不替代 AI 回答',values)
@@ -249,6 +279,9 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
     section('建议向本人追问',questions)
     if links and subject=='priority':
         hints=sources.probes(links,book,rows)
+        extra=ic.priority_probe(links) if context else None
+        if extra:
+            hints.append(extra)
         if hints:
             lines.extend(['','## 给访谈员的核实提示','','先听本人自由回忆，再按需核对原话。不要先读出 AI 推断。',''])
             lines.extend('- '+hint for hint in hints)
@@ -265,6 +298,8 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
         name={'date':'日期','score':'评分','text':'原话','tags':'标签'}[field['field']]
         source=('调查' if row['kind']=='survey' else '原话记录的')+name if field['field']!='text' else name
         value='、'.join(map(plain,field['value'])) if field['field']=='tags' else plain(field['value'])
+        if ref in shown_quotes:
+            value='原文见上方首次引用处。'
         if scope=='complaint':
             require(payout and ref==payout['source_ref'],'Missing reviewed payout excerpt')
             source='原话摘录'

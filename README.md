@@ -2,9 +2,11 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.22](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.22) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.23](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.23) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
+
+[Alpha.23](skills/authentic-user-v2027/references/contrast-alpha23.md) pairs each supported personal hypothesis with its reviewed quotes. The [attitude report](skills/authentic-user-v2027/examples/attitude-demo.md) separates earlier, simultaneous and later feedback, and flags claims that may exceed their citations. These changes have been checked offline. Their effect on new interviews remains untested.
 
 [Alpha.22](skills/authentic-user-v2027/references/personal-alpha22.md) checks who expressed a preference, how strong the evidence is and whether the source supports the proposed response. A [local timeline](skills/authentic-user-v2027/examples/timeline-demo.md) shows adjacent survey scores, including gaps and reversals. An AI development review of 193 prior judgments found 67 partially supported among 177 retained. Replaying the new field checks flagged 55 of those 67. Independent human review is pending.
 

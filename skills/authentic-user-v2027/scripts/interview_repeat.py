@@ -10,6 +10,7 @@ import authentic_user as au
 import decision_protocol as dp
 import focus_prompt as fp
 import interview as it
+import interview_context as ic
 from interview_brief import plain, comparison_note, change_notes
 import source_registry as sr
 from validation_workflow import digest, new_dir, require, save, text_digest
@@ -112,6 +113,12 @@ def extract(run):
     else:
         require(first!='kept', 'Original retained candidate missing')
     extra={}
+    if comparison and 'interview_context' in audit:
+        context=audit['interview_context']
+        check=next(c for c in context['components'] if c['path']==atom['path'])
+        extra['reference_warnings']=ic.warnings(check)
+        if scope=='attitude':
+            extra['time_notes']=ic.time_notes(context)
     if scope=='complaint' and comparison:
         extra['payout']=audit['reviewed_payout']
     if 'raw_task_pass' in pre:
@@ -209,6 +216,8 @@ def render(report, bundle):
             lines.append('- 原回答存在结构或范围问题，仅展示隔离后的可用部分。')
         answer = item['delivered']
         if answer:
+            if item.get('reference_warnings'):
+                lines.append('- **先核对引用范围**　'+''.join(item['reference_warnings']))
             source = '原第 '+str(answer['original_position'])+' 条'
             if answer['original_position']>1:
                 source+='递补'
@@ -224,6 +233,7 @@ def render(report, bundle):
             lines.append('- '+comparison_note(item['forecast_basis']))
         if 'attitude_sources' in item and answer:
             lines.append('- '+change_notes(item['attitude_sources'],lambda refs:'')[-1])
+            lines.extend('- '+note for note in item.get('time_notes',[]))
         if item['fact_refs']:
             lines.append('- 单独列出的历史字段或统计为 '+mark(item['fact_refs'])+'。')
         if scope=='complaint' and not answer:

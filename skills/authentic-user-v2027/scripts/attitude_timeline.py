@@ -8,13 +8,15 @@ import secrets
 
 import attitude_baseline as ab
 import authentic_user as au
+import interview_context as ic
 from decision_protocol import DIRECTIONS
 from frequency import subject_check
 from validation_workflow import new_dir, require
 
 
 ROOT = Path(__file__).resolve().parents[1]
-METHOD = 'survey-timeline-v1'
+LEGACY = 'survey-timeline-v1'
+METHOD = 'survey-timeline-v2'
 SHIFTS = ('up', 'down', 'within_category', 'same_score', 'unresolved')
 BREAKS = ('conflict', 'missing')
 PROMPTS = {
@@ -40,13 +42,14 @@ def transition(a, b):
     return 'up' if a['scores'][0] < b['scores'][0] else 'down'
 
 
-def timeline(archive, industry, cutoff, since=None):
+def timeline(archive, industry, cutoff, since=None, *, legacy=False):
     require(isinstance(industry, str) and industry in au.INDUSTRIES, 'Choose one supported industry')
     end = au.date_value(cutoff)
     start = au.date_value(since) if since is not None else None
     require(start is None or start < end, 'Start must precede exclusive cutoff')
     grouped = defaultdict(list)
     feedback = Counter()
+    feedback_dates = []
     for row in au.records_from(archive, cutoff=end, industry=industry):
         when = au.date_value(row['date'])
         if start and when < start:
@@ -54,6 +57,7 @@ def timeline(archive, industry, cutoff, since=None):
         if row['kind'] == 'survey':
             grouped[when].append(row)
         elif row['kind'] == 'verbatim':
+            feedback_dates.append(when)
             feedback['records'] += 1
             feedback['with_attached_score'] += row['score'] is not None
 
@@ -80,7 +84,13 @@ def timeline(archive, industry, cutoff, since=None):
              'return' if last['return'] else last['change'] or 'first')
     require(sum(moves.values()) == max(len(trail)-1, 0), 'Bad transition totals')
     counts = {s: sum(v['state'] == s for v in trail) for s in ('known', *BREAKS)}
-    return {'method': METHOD, 'skill_version': au.VERSION, 'synthetic': archive.get('synthetic') is True,
+    latest = next((p for p in reversed(trail) if p['scores']), None)
+    ref = au.date_value(latest['date']) if latest and latest['state']=='known' else None
+    context = {} if legacy else {
+        'feedback_relative_to_last_scored': ic.time_counts(ref, feedback_dates),
+        'last_scored_ref': latest['ref'] if ref else None}
+    return {**context, 'method': LEGACY if legacy else METHOD,
+            'skill_version': '2027.0.0-alpha.22' if legacy else au.VERSION, 'synthetic': archive.get('synthetic') is True,
             'scope': {'industry': industry, 'since_inclusive': start.isoformat() if start else None,
                       'cutoff_exclusive': end.isoformat(), 'source': 'all_normalized_surveys_in_window'},
             'timestamps': len(trail), 'survey_rows': sum(v['survey_rows'] for v in trail),
@@ -120,7 +130,17 @@ def markdown(data):
             f"同分 {a['same_score']} 次，无法比较 {a['unresolved']} 次。"
             f"其中变档后回到前一档 {data['returns']} 次。",
             '',f"另有 {f['records']} 条反馈，其中 {f['with_attached_score']} 条附分，均未计作调查。",
-            '', '## 时间线',''])
+            ''])
+    if 'feedback_relative_to_last_scored' in data:
+        t = data['feedback_relative_to_last_scored']
+        if data['last_scored_ref']:
+            lines.extend([f"相对最近有分调查 {data['last_scored_ref']}，反馈原话中有 {t['earlier']} 条较早、"
+                          f"{t['same']} 条同一时点、{t['later']} 条严格晚于这个时点。"
+                          + ("可再核对后来的表述是否在同一情境下明确改口。" if t['later'] else
+                             "没有更晚的原话可核实态度变化。"), ''])
+        else:
+            lines.extend([f"没有可用的调查评分起点，{t['unresolved']} 条反馈的相对时间无法比较。", ''])
+    lines.extend(['## 时间线',''])
     if data['survey_times']:
         lines.extend(['| 时点 | 调查时间 | 调查条数 | 其中缺分 | 分数 | 类别 | 与上次间隔约 | 与上次比较 |',
                       '|---|---|---:|---:|---|---|---|---|'])
@@ -147,7 +167,13 @@ def run(action, directory, profiles, buyer_id, industry, cutoff, since=None):
     dest = Path(directory).expanduser()
     require(not dest.is_symlink(), 'Linked output directory')
     archive, _ = au.load_archive(profiles, buyer_id)
-    data = timeline(archive, industry, cutoff, since)
+    legacy = False
+    if action == 'verify':
+        existing = dest/'timeline.json'
+        require(existing.is_file() and not existing.is_symlink(), 'Missing or linked timeline')
+        saved = au.read_object(existing)
+        legacy = saved.get('skill_version') == '2027.0.0-alpha.22' and saved.get('method') == LEGACY
+    data = timeline(archive, industry, cutoff, since, legacy=legacy)
     if action == 'build':
         dest = new_dir(dest)
         au.write_new(dest/'subject-check.json', au.canonical(subject_check(buyer_id, secrets.token_hex(16)))+'\n')
