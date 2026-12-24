@@ -2,13 +2,17 @@
 
 ## v2027 预览版
 
-[下载 alpha.24](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.24) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
+[下载 alpha.25](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.25) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
 
-**现阶段适合查证据、准备真人访谈和设计追问。** [alpha.24](skills/authentic-user-v2027/references/update-alpha24.md) 将[新增经历和较早记录](skills/authentic-user-v2027/examples/update-demo.md)分开呈现。[两轮模拟访谈示例](skills/authentic-user-v2027/examples/updated-interviews-demo.md)显示哪些旧证据仍被采用、哪些依据刚刚出现、哪些判断还需要本人确认。
+**现阶段适合查证据、准备真人访谈和设计追问。** [alpha.25 动态个人记忆](skills/authentic-user-v2027/references/memory-alpha25.md)将早期要求和新增经历放在一起核实。[合成示例](skills/authentic-user-v2027/examples/memory-demo.md)展示怎样保留费用方面的旧条件，并核对最新的退改要求。历史评分变化、问题处理与本人改口分别呈现。
 
-[本批 24 人时间对照](research/v2027/results-time-update.md)已完成 432 次请求。类别题看到较早历史时命中 55/72，加最新调查为 52/72，再加同期原话为 58/72。新增 6 次命中均来自少弃答。最近调查和历史众数分别命中 63 和 66 次。后续变档的 3 人在后两组全部弃答。216 次解释题结构合规，独立人工评分待收。
+[alpha.25 的新 24 人专项](research/v2027/results-memory.md)固定三组历史。类别题从旧版的 58/72 到动态记忆的 62/72，再到加行为核查的 65/72。沿用最近档命中 69/72。三组共 194 次有效判断都与最近档相同，均漏掉唯一的后续变档者。解释更常保留近期细节，也出现了旧条件被替换的情况。短题结果仍待独立语义复核。
 
-[alpha.23](skills/authentic-user-v2027/references/contrast-alpha23.md) 将判断与审核采用的原话并列。[态度题示例](skills/authentic-user-v2027/examples/attitude-demo.md)区分更早、同时和严格更晚的反馈。超出引用范围的说法会提示核查。新版已做离线回放，对未见用户的效果待测。
+[alpha.24](skills/authentic-user-v2027/references/update-alpha24.md) 将[新增经历和较早记录](skills/authentic-user-v2027/examples/update-demo.md)分开呈现。[两轮模拟访谈示例](skills/authentic-user-v2027/examples/updated-interviews-demo.md)显示哪些旧证据仍被采用、哪些依据刚刚出现、哪些判断还需要本人确认。
+
+[alpha.24 的 24 人时间对照](research/v2027/results-time-update.md)已完成 432 次请求。类别题看到较早历史时命中 55/72，加最新调查为 52/72，再加同期原话为 58/72。新增 6 次命中均来自少弃答。最近调查和历史众数分别命中 63 和 66 次。后续变档的 3 人在后两组全部弃答。216 次解释题结构合规，独立人工评分待收。
+
+[alpha.23](skills/authentic-user-v2027/references/contrast-alpha23.md) 将判断与审核采用的原话并列。[态度题示例](skills/authentic-user-v2027/examples/attitude-demo.md)区分更早、同时和严格更晚的反馈。超出引用范围的说法会提示核查。当时仅做了离线回放。后续时间对照见上文。
 
 [alpha.22](skills/authentic-user-v2027/references/personal-alpha22.md) 对个人判断逐项核对说话人、范围与反应方向。已有 193 条判断经开发 AI 复核，旧流程保留的 177 条中有 67 条部分支持，新字段检查在旧材料中标出其中 55 条。独立人工评分待收。
 

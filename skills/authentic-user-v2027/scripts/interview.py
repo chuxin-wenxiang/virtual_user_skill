@@ -97,6 +97,9 @@ def candidate(bundle,scope,original):
     if bundle['skill_version'] in au.UPDATE_VERSIONS and scope in ('priority','attitude'):
         from experience_update import REVIEW
         policy += '\n' + REVIEW
+        if bundle['skill_version'] in au.MEMORY_VERSIONS:
+            import personal_memory as memory
+            policy += '\n' + memory.REVIEW
     prompt=(policy+'\n审核结构\n'+json.dumps(dr.bound_schema(task) if current else dr.schema(),ensure_ascii=False)
             +'\n审核任务\n'+json.dumps(task,ensure_ascii=False))
     if current:

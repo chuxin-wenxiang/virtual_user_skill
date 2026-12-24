@@ -16,6 +16,7 @@ import frequency
 import decision_protocol as dp
 import evidence_questions as questions
 import history_update as history
+import memory_trial as memory
 
 
 VERSION = questions.PROTOCOL
@@ -45,16 +46,16 @@ def sample_spec():
 def design(key):
     if "design" not in key:
         return None
-    require(key["design"]==history.DESIGN, "Unrecognized contrast design")
-    return history.DESIGN
+    require(key["design"] in (history.DESIGN, memory.DESIGN), "Unrecognized contrast design")
+    return key["design"]
 
 
 def arms_for(key):
-    return history.ARMS if design(key) else ARMS
+    return {None:ARMS, history.DESIGN:history.ARMS, memory.DESIGN:memory.ARMS}[design(key)]
 
 
 def pairs_for(key):
-    return history.PAIRS if design(key) else PAIRS
+    return {None:PAIRS, history.DESIGN:history.PAIRS, memory.DESIGN:memory.PAIRS}[design(key)]
 
 
 def participants(spec, demo):
@@ -131,9 +132,12 @@ def guard_identity(person, archive, view):
             require(token.casefold() not in s.casefold(), "A known identifier appears in a tag or verbatim")
 
 
-def request(view, question, layout=None):
-    require(layout in (None, history.DESIGN), "Unknown question layout")
-    extra = history.instructions(question)+"\n" if layout else ""
+def request(view, question, layout=None, arm=None):
+    require(layout in (None, history.DESIGN, memory.DESIGN), "Unknown question layout")
+    if layout == memory.DESIGN:
+        extra = memory.instructions(view, question, arm)+"\n"
+    else:
+        extra = history.instructions(question)+"\n" if layout else ""
     return questions.prefix(question) + extra + au.canonical(view)
 
 
@@ -154,8 +158,10 @@ def build(spec, root, nonce, demo=False):
         # the study even though no held-out material enters the model prompts.
         archives[identifier] = digest([nonce, archive])
         require((archive.get("synthetic") is True) == demo, "Real and synthetic inputs cannot be combined")
-        project_view = history.project if layout else project
+        project_view = {None:project, history.DESIGN:history.project, memory.DESIGN:memory.project}[layout]
         panels, controls[identifier] = project_view(archive, person["industry"], person["cutoff"])
+        if layout == memory.DESIGN:
+            memory.check(panels)
         guard_identity(person, archive, panels[arms[-1]])
         for j, q in enumerate(QUESTIONS):
             for k in range(REPS):
@@ -163,7 +169,7 @@ def build(spec, root, nonce, demo=False):
                 seq = order[(index+j) % len(order)]
                 for pos, arm in enumerate(seq[k:]+seq[:k]):
                     slot = digest([nonce, identifier, q, k, pos])[:24]
-                    prompt = request(panels[arm], q, layout)
+                    prompt = request(panels[arm], q, layout, arm)
                     require(len(prompt) <= spec["max_prompt_chars"], "One arm exceeds budget. Do not truncate or drop it")
                     require(slot not in prompts, "Repeated task ID")
                     prompts[slot] = prompt
@@ -184,7 +190,10 @@ def build(spec, root, nonce, demo=False):
                Path(dp.__file__), Path(ab.__file__), Path(vw.__file__), Path(questions.__file__), TEMPLATE)}}
     if layout:
         key["design"] = layout
-        for source in (history, history.update):
+        sources = [history, history.update]
+        if layout == memory.DESIGN:
+            sources.extend((memory, memory.memory, memory.memory.sr))
+        for source in sources:
             path = Path(source.__file__)
             key["source_sha256"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     require(len(au.canonical(key).encode("utf-8")) <= 8*1024*1024, "Manifest exceeds file budget")
@@ -235,7 +244,7 @@ def valid_answer(row, item):
     fields(item, "direction reason refs")
     direction, text, refs = item["direction"], item["reason"], item["refs"]
     require(row["question"] in QUESTIONS, "Unknown question")
-    require(row.get("arm") in (*ARMS, *history.ARMS), "Unknown evidence arm")
+    require(row.get("arm") in (*ARMS, *history.ARMS, *memory.ARMS), "Unknown evidence arm")
     q2 = row["question"] == "Q2"
     require(direction in (*CHOICES, "unknown") if q2 else direction is None, "Invalid direction")
     require(isinstance(text, str) and len(text) <= 160 and text.strip() == text and
@@ -245,7 +254,7 @@ def valid_answer(row, item):
             "Bad or missing source reference")
     require(bool(text) == bool(refs) and (not q2 or bool(text) == (direction != "unknown")),
             "Abstention and explanation disagree")
-    require(not text or row["arm"] in ("text", *history.ARMS) or any(not s.startswith("V") for s in refs),
+    require(not text or row["arm"] in ("text", *history.ARMS, *memory.ARMS) or any(not s.startswith("V") for s in refs),
             "Feedback dates alone cannot support a reason")
     return "answered" if text else "abstained"
 
@@ -348,7 +357,7 @@ def source_deck(key, responses, saved, prompts, salt):
         q = row["question"]
         require(vw.text_digest(prompts[slot]) == row["prompt_sha256"], "Changed prompt")
         view = json.loads(prompts[slot].rsplit("\n",1)[1])
-        require(request(view, q, design(key)) == prompts[slot], "Prompt cannot be reconstructed")
+        require(request(view, q, design(key), row["arm"]) == prompts[slot], "Prompt cannot be reconstructed")
         book = {}
         for v in view["tag_times"]:
             book[v["ref"]] = f"问卷标签　{v['tag']}　出现于 {v['timestamps']} 个不同调查时点"
@@ -680,6 +689,8 @@ def run(args):
         spec, root = sample_spec(), ROOT/"skills/authentic-user-v2027/examples/profiles"
         if getattr(args,"time_update",False):
             spec["design"] = history.DESIGN
+        if getattr(args,"memory",False):
+            spec["design"] = memory.DESIGN
     else:
         checked_file(args.spec)
         spec, root = au.read_object(args.spec), args.profiles_dir
@@ -736,7 +747,9 @@ def main(argv=None):
         p = cmds.add_parser(cmd)
         p.add_argument("--dir", type=Path, required=True)
         if cmd == "demo":
-            p.add_argument("--time-update", action="store_true", help="Use the three visible time windows")
+            condition = p.add_mutually_exclusive_group()
+            condition.add_argument("--time-update", action="store_true", help="Use the three visible time windows")
+            condition.add_argument("--memory", action="store_true", help="Same history with memory and behavior checks")
         if cmd != "demo":
             p.add_argument("--spec", type=Path, required=True)
             p.add_argument("--profiles-dir", type=Path, required=True)

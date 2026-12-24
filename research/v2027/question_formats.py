@@ -5,6 +5,7 @@ commitment alongside the original manifest before the first authorized call.
 Do not retrofit a new contract to an in-progress or completed trial.
 """
 from collections import Counter
+import json
 import re
 import unicodedata
 
@@ -22,7 +23,7 @@ def _verified_spec(key, prompts):
                "Only a new question-specific study may be prepared")
     schema = questions.schemas()
     et.require(schema == key.get("question_schemas"), "Question schemas have changed")
-    entries, counts = {}, Counter()
+    entries, counts, histories = {}, Counter(), {}
     for row in key["rows"]:
         slot, q, arm = (row[f] for f in ("slot", "question", "arm"))
         et.require(isinstance(slot, str) and slot in prompts and slot not in entries
@@ -35,6 +36,11 @@ def _verified_spec(key, prompts):
         if et.design(key):
             et.require(text.startswith(questions.prefix(q) + et.history.instructions(q) + "\n"),
                        "Missing time-comparison instructions")
+        if et.design(key)==et.memory.DESIGN:
+            view = json.loads(text.rsplit("\n",1)[-1])
+            et.require(text==et.request(view,q,et.memory.DESIGN,arm), "Memory intervention mismatch")
+            et.require(et.au.canonical(view)==histories.setdefault(row["person"],et.au.canonical(view)),
+                       "Visible history changed between conditions")
         cell = (row["person"], q, arm, row["repeat"])
         et.require(row["person"] in key["controls"] and et.integer(row["repeat"], 1, et.REPS)
                    and not counts[cell], "Unknown or repeated grid position")

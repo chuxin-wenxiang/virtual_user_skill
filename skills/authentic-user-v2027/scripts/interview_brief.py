@@ -289,6 +289,11 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
     if update:
         from experience_update import interview_notes
         section('核对新增经历与个人条件', interview_notes(update))
+    if pre['trace'].get('personal_memory'):
+        import personal_memory as memory
+        prompts = memory.notes(pre['trace']['personal_memory'])
+        if prompts:
+            section('按已核实引文追问', prompts)
     selected.update(dict.fromkeys(wire['facts']))
     fields=[]
     for ref in sorted(selected):

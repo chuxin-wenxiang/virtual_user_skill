@@ -174,7 +174,7 @@ def run(action, directory, profiles, buyer_id, industry, cutoff, since=None):
         saved = au.read_object(existing)
         legacy = saved.get('skill_version') == '2027.0.0-alpha.22' and saved.get('method') == LEGACY
     data = timeline(archive, industry, cutoff, since, legacy=legacy)
-    if action == 'verify' and saved.get('method') == METHOD and saved.get('skill_version') == '2027.0.0-alpha.23':
+    if action == 'verify' and saved.get('method') == METHOD and saved.get('skill_version') in ('2027.0.0-alpha.23','2027.0.0-alpha.24'):
         data['skill_version'] = saved['skill_version']
     if action == 'build':
         dest = new_dir(dest)

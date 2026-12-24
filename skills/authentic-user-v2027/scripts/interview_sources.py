@@ -22,6 +22,9 @@ def assess(bundle, checked, review, *, scope=None):
     if version in au.UPDATE_VERSIONS and scope in ('priority', 'attitude', None):
         from experience_update import reviewed_details
         audit['experience_update'] = reviewed_details(bundle, wire, audit['reviewed_sources'])
+        if version in au.MEMORY_VERSIONS:
+            import personal_memory as memory
+            audit['personal_memory'] = memory.reviewed(bundle, audit['experience_update'])
     return wire, audit
 
 

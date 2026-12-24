@@ -90,7 +90,7 @@ def version_policy(version):
     """Keep generation and review replayable under the original instructions."""
     if version == '2027.0.0-alpha.20':
         return FIRST_POLICY
-    if version in ('2027.0.0-alpha.22', '2027.0.0-alpha.23', '2027.0.0-alpha.24'):
+    if version in ('2027.0.0-alpha.22', '2027.0.0-alpha.23', '2027.0.0-alpha.24', '2027.0.0-alpha.25'):
         return POLICY
     return PAYOUT_POLICY
 

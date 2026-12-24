@@ -274,6 +274,13 @@ def run(action, dest, root, buyer_id, industry, split, cutoff):
             {"subject-check.json","update.json","update.md"}),"Report files changed")
     token=au.read_object(binding)
     require(token==subject_check(buyer_id,token.get("salt")),"Different local subject")
+    if action=="verify":
+        previous=dest/"update.json"
+        require(not previous.is_symlink() and previous.is_file(),"Missing or linked update file")
+        stored=au.read_object(previous)
+        # The first release used the same report schema and field semantics.
+        if stored.get("method")==METHOD and stored.get("skill")=="2027.0.0-alpha.24":
+            data["skill"]=stored["skill"]
     for name,body in (("update.json",au.canonical(data)+"\n"),("update.md",markdown(data))):
         path=dest/name
         if action=="build":

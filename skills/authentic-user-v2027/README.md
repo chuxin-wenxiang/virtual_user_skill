@@ -1,10 +1,14 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.24` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.25` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+
+**[alpha.25 动态个人记忆](references/memory-alpha25.md)**　[合成演示](examples/memory-demo.md)把新旧条件按原话和时间放在一起。早先说过的要求会保留，处理进度、评分变化和本人改口分别核对。普通访谈自动从当次摘录重建，长期跟踪可在本机另存多轮快照。
+
+**[alpha.25 新 24 人专项](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.25/research/v2027/results-memory.md)**　解释中保留本人近期特有字词的次数从 20/72 增至 31/72，较早特有字词从 31/72 降至 28/72。新版在审核后提示哪些分句只引了近期原话，便于核实过去的条件今天是否仍适用。类别题三组命中 58、62、65 次，均低于沿用最近档的 69 次。唯一一位后续变档者未被识别。短题试验不代表完整访谈效果，独立语义评审待收。
 
 **[alpha.24 怎样判断新增经历带来了什么](references/update-alpha24.md)**　[历史核对](examples/update-demo.md)按时间列出同业调查与原话。[两份访谈对照](examples/updated-interviews-demo.md)区分一直可见的依据和后来才出现的依据。先问清谁在什么条件下做选择，再讨论判断是否要更新。
 
-**本批 24 人[时间对照结果](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.24/research/v2027/results-time-update.md)**　新增同期原话后，类别估计多命中 6 次，全部来自少弃答。完整材料命中 58/72，最近调查为 63/72，众数为 66/72。后续变档的 3 人全部弃答。原因题 216 次格式合规，独立语义复核待完成。试验使用简短分题协议。
+**alpha.24 的 24 人[时间对照结果](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.24/research/v2027/results-time-update.md)**　新增同期原话后，类别估计多命中 6 次，全部来自少弃答。完整材料命中 58/72，最近调查为 63/72，众数为 66/72。后续变档的 3 人全部弃答。原因题 216 次格式合规，独立语义复核待完成。试验使用简短分题协议。
 
 **[alpha.23 怎样核对个人差异与态度变化](references/contrast-alpha23.md)**　推断旁可直接回看审核用过的原话。[态度题](examples/attitude-demo.md)区分最近评分、同时点反馈和严格更晚的表述。引用次数或范围有疑问时，逐句提示研究员核对。
 
@@ -33,13 +37,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.24) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.25) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.24.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.25.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.24.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.25.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
@@ -58,6 +62,15 @@ cat outputs/first-demo/interview.md
 ```bash
 python3 scripts/replay_updates.py --dir outputs/changes
 cat outputs/changes/change-demo.md
+```
+
+## 看同一个人前后提过什么
+
+下列演示从两次可见记录开始，加入第三次记录，在新目录核验旧记录并列出变化。脚本不发起模型请求。真实跟踪见[记忆指南](references/memory-alpha25.md)。
+
+```bash
+python3 scripts/memory_history.py demo --dir outputs/memory-demo
+cat outputs/memory-demo/updated/memory.md
 ```
 
 ## 只查历史评分的变化

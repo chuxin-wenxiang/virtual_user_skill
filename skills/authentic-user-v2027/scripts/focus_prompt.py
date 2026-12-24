@@ -101,7 +101,13 @@ def evidence_first(bundle, scope):
     if (bundle['skill_version'] in au.UPDATE_VERSIONS and scope in ('priority','attitude')
             and level in ('individual_memory','limited_attitude')):
         from experience_update import guidance
-        instructions += '\n' + guidance(scope)
+        current_memory = bundle['skill_version'] in au.MEMORY_VERSIONS
+        limited = level == 'limited_attitude'
+        if not (current_memory and limited):
+            instructions += '\n' + guidance(scope)
+        if current_memory:
+            import personal_memory as memory
+            instructions += '\n' + memory.guidance(memory.from_bundle(bundle), scope, behavior=True, limited=limited)
     return (instructions
             + '\n输出一个绑定包，含 bundle_sha256、answer_mode、wire_answer。按档位使用 simulation、facts_summary 或 insufficient_evidence。wire_answer 结构如下。\n'
             + json.dumps(guided_schema(bundle,scope),ensure_ascii=False,indent=2)
@@ -112,7 +118,7 @@ def evidence_first(bundle, scope):
 
 def guided(bundle, scope):
     """Host entry point. Keep scoped() for replay of the earlier speaker-swap test."""
-    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23',au.VERSION},
+    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24',au.VERSION},
             'Rebuild a current bundle for a scoped complaint interview')
     if bundle['skill_version'] in EVIDENCE_FIRST_VERSIONS:
         require(scope in SCOPES, 'Choose an explicit interview scope')

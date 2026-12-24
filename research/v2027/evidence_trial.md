@@ -4,9 +4,13 @@
 
 [脚本](evidence_trial.py)只在本地准备对照、核对文件、导出两类评审页面和按人计分。[第一批 24 人材料对照](results-20261224.md)和[第二批 24 人时间对照](results-time-update.md)均已完成全部请求，独立评分待收。两批分别使用冻结的简短研究题，不能把这个实验视作[正式访谈](../../skills/authentic-user-v2027/SKILL.md)的端到端性能测试。[此前 8 人试验](../../skills/authentic-user-v2027/references/pilot-20261216.md)是单记忆组，不能补作这三组里的任何一组。
 
+## 在相同资料上比较个人记忆
+
+[记忆专项](memory-trial.md)及[第三批 24 人结果](results-memory.md)固定全部可见历史材料，依次比较 alpha.24 完整材料题面、增加动态索引、再加入行为机制核查。新建配置用 `"design": "memory-ablation-v1"`。只做离线演示可运行 `python3 evidence_trial.py demo --memory --dir "$D"`。使用全新私有目录。不能给已开始的试验改设计或套用另一套评分器。
+
 ## 按时间对照的新设计
 
-使用 [survey-update-v1](history_update.py) 时，先看[新一批 24 人的时间对照和边界](results-time-update.md)。同一套分题协议支持两种设计。默认设计按材料种类递增，下表只适用于默认设计。按时间对照要在本轮新建的私有配置最外层加 `"design": "survey-update-v1"`。已有试验不能切换。
+使用 [survey-update-v1](history_update.py) 时，先看[新一批 24 人的时间对照和边界](results-time-update.md)。同一套分题协议支持三种设计。默认设计按材料种类递增，下表只适用于默认设计。按时间对照要在本轮新建的私有配置最外层加 `"design": "survey-update-v1"`。已有试验不能切换。
 
 | 条件 | 何时截止 | 可见内容 |
 |---|---|---|
@@ -74,7 +78,7 @@ python3 evidence_trial.py verify --dir "$RUN" --spec "$SPEC" --profiles-dir "$PR
 
 #### 每道题只给本题的说明和输出格式
 
-[分题说明](evidence_questions.py)按本次题号选择。Q2 只给分档规则，方向接受三个类别或 `unknown`，未知的后续不能作为已知事实。Q3 要求保留一项可追问的具体限制并区分说话人，方向只接受 JSON `null`。同一道题的说明与格式跨组三轮相同。同一人的同一组在两题里收到相同的历史材料。清单保存两种结构和每个位置对应的结构摘要。[分题格式核对](question_formats.py)可以在本地验证实际准备使用的结构。以下示例只在本机准备和核对，没有请求功能。`folder` 与 `root` 是私有试验目录与档案目录的 Path，`spec` 是读取后的本次方案，`M` 是首次准备时独立保存的摘要。
+[分题说明](evidence_questions.py)按本次题号选择。Q2 只给分档规则，方向接受三个类别或 `unknown`，未知的后续不能作为已知事实。Q3 要求保留一项可追问的具体限制并区分说话人，方向只接受 JSON `null`。同一道题的基本说明与格式跨组三轮相同。记忆专项给 B、C 额外的核对说明，其他两种设计保持各组说明相同。同一人的同一组在两题里收到相同的历史材料。清单保存两种结构和每个位置对应的结构摘要。[分题格式核对](question_formats.py)可以在本地验证实际准备使用的结构。以下示例只在本机准备和核对，没有请求功能。`folder` 与 `root` 是私有试验目录与档案目录的 Path，`spec` 是读取后的本次方案，`M` 是首次准备时独立保存的摘要。
 
 ```python
 import evidence_trial as et
