@@ -118,4 +118,16 @@ python3 contrast_diagnostics.py --dir "$RUN" --spec "$SPEC" --profiles-dir "$PRO
 - 历史标签按出现的调查时点数加权，全部原话和最近时点原话分别作静态对照。每段最多 128 tokens，归一化后等权均值再归一化。按人或按不重叠的对固定重抽 4,000 次。配对结果内复用的 `people` 键表示对数，不能加倍计作独立样本。
 - 主指标仍是双人认可来源后，C 相对 B 的主题分变化。需要两名来源评审和另两名主题评审的独立原件。以上诊断不能替代这项评分。未收到评分时不计算主指标，不能当作零分。
 
-本目录新增全流程合成检查和离线分析。上面没有三组新真人研究的实跑成绩。
+## 比较假设和被引用的原话
+
+[新 24 人对照](results-20261224.md)保留了全部 432 个位置。可用 [evidence_use.py](evidence_use.py) 另做探索性核对。仍需在原封存代码环境中执行，使用另行留存的摘要和相同的试验数据。下列命令写入新的本地 `evidence-use.private.json`，不改原报告，不提交真实记录。
+
+```bash
+python3 -m unittest test_question_formats test_evidence_use
+python3 evidence_use.py --dir "$RUN" --spec "$SPEC" --profiles-dir "$PROFILES" \
+  --manifest-sha256 "$M" --responses "$RESP" --seal-sha256 "$H" --model-phases-ended
+```
+
+- 不加向量模型时，单列作答覆盖、引用类型、格式错误及 Q2 命中增加和损失，另算两组同时有效的子集。`quote_since_latest` 包括相同时间。所引字段未必支持该条理由。
+- 首次执行时加上与前文相同的本地编码器和摘要参数，可在 C 的同人同轮同参照下比较 Q3 假设和它实际选中的原话。沿用同一组向量、原配对及相似度规则。只引标签或未作答均无法比较。`matched_Q3` 列出共同可比位置、人数和涉及的对数。分差按所引原话减假设计算。共同位置以外的差计 0，仍按所有计划对重抽，少于两对有可比材料时不报区间。未有任何可比材料时不报差值。
+- 格式检查统计首个错误，不对无效回答重新评分。`grade_word_in_reason` 只计文字里出现的类别英文、数字加分、类别或类型等字样，会漏报和误报。`references` 和 `matched_Q3` 只采用原本合规的回答。

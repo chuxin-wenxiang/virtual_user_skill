@@ -2,7 +2,7 @@
 
 这项独立研究检验两个问题。加入评分与时间以后，能否更好地估计留出反馈中的评价类别？再加入本人原话，能否提出更具体、有依据、与后来反馈更吻合的假设？
 
-[脚本](evidence_trial.py)只在本地准备对照、核对文件、导出两类评审页面和按人计分。**尚无这项三组设计的真人结果**。它使用统一的简短研究题，不能把这个实验视作[正式访谈](../../skills/authentic-user-v2027/SKILL.md)的端到端性能测试。[此前 8 人试验](../../skills/authentic-user-v2027/references/pilot-20261216.md)是单记忆组，不能补作这三组里的任何一组。
+[脚本](evidence_trial.py)只在本地准备对照、核对文件、导出两类评审页面和按人计分。**[24 人对照已完成全部请求](results-20261224.md)，独立评分待收**。它使用统一的简短研究题，不能把这个实验视作[正式访谈](../../skills/authentic-user-v2027/SKILL.md)的端到端性能测试。[此前 8 人试验](../../skills/authentic-user-v2027/references/pilot-20261216.md)是单记忆组，不能补作这三组里的任何一组。
 
 ## 先试合成演示
 
@@ -46,6 +46,28 @@ python3 evidence_trial.py verify --dir "$RUN" --spec "$SPEC" --profiles-dir "$PR
 ```
 
 `RUN` 须是仓库外一个尚不存在的目录。将首次输出的 `manifest_sha256` 另存为 `M`。在本地重算完整来源和脚本摘要，严格比较各请求文件。脚本读取本地档案并对整个输入做摘要，未来信息只影响私有完整性校验，不进入任何题目。可见标签、原话包含已知账户标识或昵称时会拒绝。其他线索仍需人工检查。`study.private.json` 中的 `rows` 是计划顺序。仅 `requests/<slot>.txt` 是该次输入，须在确认授权、费用和封存条件后通过独立流程执行。无自动提交入口。
+
+#### 后续试验给两道题分别限定输出
+
+[分题格式](question_formats.py)供下一次预先登记试验使用。Q2 只接受三个类别或 `unknown`，Q3 只接受 JSON `null`。三组在同一道题上采用同一份结构。以下示例只在本机准备和核对，没有请求功能。`folder` 与 `root` 是私有试验目录与档案目录的 Path，`spec` 是读取后的本次方案，`M` 是首次准备时独立保存的摘要。
+
+```python
+import evidence_trial as et
+import question_formats as qf
+
+key = et.verify(folder, spec, root, False)
+et.require(et.digest(key) == M, "Study changed")
+prompts = et.read_prompts(folder, key)
+config, binding = qf.freeze(key, prompts)
+et.vw.save(folder / "question-formats.private.json", config)
+# 首次生成时将 binding 另行保存。之后每题从保存的文件及摘要复核
+saved_formats = et.au.read_object(folder / "question-formats.private.json")
+for row in key["rows"]:
+    slot = row["slot"]
+    schema = qf.for_slot(saved_formats, binding, M, slot, prompts[slot])
+```
+
+先用合成资料检查执行端是否支持这两种结构。若不支持就停止。禁止静默放宽格式或补问。`shape_ok` 只核对结构，题内编号、重复引用、弃答条件及时间引用仍以 `valid_answer` 和原封存程序为准。`format_audit(key, responses, saved)` 可在原回答封存后统计首个错误及新结构能拦住的旧格式错误。它不会更改答案，也不能预测采用新结构后的效果。
 
 ### 2. 封存所有答题位置
 
