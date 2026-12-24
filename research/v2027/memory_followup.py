@@ -80,6 +80,93 @@ def turnover(data, width=3):
             "paired":{a+"-minus-"+b:_comparison(flags,b,a,matched) for a,b in PAIRS}}
 
 
+def _citation_rows(data, width):
+    """Keep the full cohort's vocabulary fixed across arms, periods and matched subsets."""
+    words = md.vocabulary(data,width)
+    result = {}
+    for p,d in data.items():
+        old = set(d["older_refs"])
+        recent = set(words[p])-old
+        require(old and old<=words[p].keys() and recent, "Expected two nonempty quote periods")
+        rows = {}
+        for arm,i in product(ARMS,REPEATS):
+            item = d["answers"]["Q3",arm,i]
+            require(item["state"] in md.STATES,"Unknown explanation state")
+            if item["state"]!="answered":
+                rows[arm,i] = None
+                continue
+            refs = set(item["refs"])
+            require(all(ref in words[p] for ref in refs if ref.startswith("V")), "Unknown quote")
+            flags = md.detail_flags(d,words[p],item,width)
+            rows[arm,i] = {"refs":refs, "early":(refs&old, flags["old_only_cited"]),
+                           "recent":(refs&recent, flags["new_only_cited"])}
+        result[p] = rows
+    return result
+
+
+def _paths(rows, before, after, period, pairs):
+    groups = ("neither","added","dropped","same","different","unpaired")
+    table = {g:Counter() for g in groups}
+    for cases in rows.values():
+        contributed = set()
+        gains = set()
+        for i,j in pairs:
+            a,b = cases[before,i],cases[after,j]
+            left,x = a[period] if a else (set(),False)
+            right,y = b[period] if b else (set(),False)
+            if not a or not b:
+                group = "unpaired"
+            elif left and right:
+                group = "same" if left==right else "different"
+            elif left or right:
+                group = "added" if right else "dropped"
+            else:
+                group = "neither"
+            bucket = table[group]
+            contributed.add(group)
+            bucket.update(positions=1,before_hits=int(x),after_hits=int(y))
+            if group=="unpaired":
+                continue  # Track available hits for the total, never as a switch.
+            bucket.update(gains=int(y and not x),losses=int(x and not y))
+            if y and not x:
+                gains.add(group)
+            if group=="same" and a["refs"]==b["refs"]:
+                bucket.update(identical_refs=1,identical_before=int(x),identical_after=int(y))
+        for group in contributed:
+            table[group]["people"] += 1
+        for group in gains:
+            table[group]["people_gaining"] += 1
+    result = {}
+    for group,c in table.items():
+        keys = ["positions","people","before_hits","after_hits"]
+        if group!="unpaired":
+            keys += ["gains","losses","people_gaining"]
+            require(c["after_hits"]-c["before_hits"]==c["gains"]-c["losses"],
+                    "Period hits do not match paired changes")
+        if group=="same":
+            keys += ["identical_refs","identical_before","identical_after"]
+        result[group] = {k:c[k] for k in keys}
+    require(sum(g["positions"] for g in result.values())==len(rows)*len(pairs),
+            "Not all citation comparisons were classified")
+    return result
+
+
+def citation_paths(data, width=3, *, all_rounds=False):
+    """Separate changes in cited fields from literal detail on common fields.
+
+    This is a descriptive partition of verified Q3 responses. No source is assigned
+    at random. All cross-round pairings reuse responses from the same person.
+    """
+    require(data and type(width) is int and width in (2,3,4) and type(all_rounds) is bool,
+            "Use a verified memory dataset, a supported width and a Boolean pairing option")
+    rows = _citation_rows(data,width)
+    pairs = tuple(product(REPEATS,repeat=2)) if all_rounds else tuple((i,i) for i in REPEATS)
+    result = {a+"-minus-"+b:{side:_paths(rows,b,a,side,pairs) for side in ("early","recent")}
+              for a,b in PAIRS}
+    return dict(people=len(rows),width=width,all_rounds=all_rounds,
+                comparisons_per_person=len(pairs),paired=result)
+
+
 def _neighbors(data):
     signatures = {}
     for person,d in data.items():

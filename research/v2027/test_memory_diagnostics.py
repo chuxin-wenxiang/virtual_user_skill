@@ -199,6 +199,91 @@ class MemoryFollowup(unittest.TestCase):
         with self.assertRaises(ERR):
             self.f.turnover({"x":d})
 
+    def test_citation_changes_reconcile_without_calling_missing_a_gain(self):
+        d=row()
+        d["answers"]["Q3","reference",1]=answer("凌晨取车","V001")
+        d["answers"]["Q3","reference",2]=dict(answer("异地还车","V002"),state="invalid")
+        d["answers"]["Q3","reference",3]=answer("取车速度","V002")
+        r=self.f.citation_paths({"synthetic-key":d})
+        pair=r["paired"]["behavior-minus-reference"]
+        recent=pair["recent"]
+        self.assertEqual(recent["added"]["gains"],1)
+        self.assertEqual(recent["unpaired"],dict(positions=1,people=1,before_hits=0,after_hits=1))
+        self.assertEqual(recent["same"]["gains"],1)
+        self.assertEqual(recent["same"]["identical_after"],1)
+        self.assertEqual(pair["early"]["dropped"]["losses"],1)
+        self.assertEqual(sum(c["positions"] for c in recent.values()),3)
+        for text in ("凌晨","异地","V002","synthetic-key"):
+            self.assertNotIn(text,json.dumps(r,ensure_ascii=False))
+
+    def test_period_same_does_not_imply_all_sources_same(self):
+        d=row()
+        d["answers"]["Q3","reference",1]=answer("异地还车","V002","V001")
+        d["answers"]["Q3","reference",2]=answer("异地还车","S001","V002")
+        d["answers"]["Q3","behavior",2]=answer("异地还车","V002","S001")
+        recent=self.f.citation_paths({"x":d})["paired"]["behavior-minus-reference"]["recent"]
+        self.assertEqual(recent["same"]["positions"],3)
+        self.assertEqual(recent["same"]["identical_refs"],2)
+        self.assertEqual(recent["same"]["identical_before"],2)
+        self.assertEqual(recent["same"]["identical_after"],2)
+
+    def test_same_period_can_contain_distinct_sources_and_shared_phrases(self):
+        d=row("留意车辆里程","车辆里程和异地还车")
+        d["history"]["feedback"].append(dict(ref="V003",text="自助柜台开放时段"))
+        for i in md.REPEATS:
+            d["answers"]["Q3","reference",i]=answer("车辆里程","V002")
+            d["answers"]["Q3","behavior",i]=answer("自助柜台","V003")
+        result=self.f.citation_paths({"z":d},all_rounds=True)
+        recent=result["paired"]["behavior-minus-reference"]["recent"]
+        self.assertEqual(result["comparisons_per_person"],9)
+        self.assertEqual(recent["different"]["gains"],9)
+        self.assertEqual(recent["different"]["people_gaining"],1)
+        self.assertEqual(recent["same"]["positions"],0)
+
+    def test_all_round_pairing_is_invariant_to_repeat_order(self):
+        d=row()
+        d["answers"]["Q3","reference",1]=answer("凌晨取车","V001")
+        d["answers"]["Q3","behavior",1]=dict(answer(""),state="missing")
+        cross=self.f.citation_paths({"x":d},all_rounds=True)
+        first=self.f.citation_paths({"x":d})
+        a,b=("Q3","reference",1),("Q3","reference",3)
+        answers=d["answers"]
+        answers[a],answers[b]=answers[b],answers[a]
+        self.assertEqual(self.f.citation_paths({"x":d},all_rounds=True),cross)
+        self.assertNotEqual(self.f.citation_paths({"x":d}),first)
+        side=cross["paired"]["behavior-minus-reference"]["recent"]
+        self.assertEqual(side["unpaired"]["positions"],3)
+        self.assertEqual(side["added"]["gains"],2)
+        self.assertEqual(side["added"]["people_gaining"],1)
+
+    def test_citation_flow_uses_whole_cohort_and_only_cited_feedback(self):
+        a=row()
+        b=row()
+        for i in md.REPEATS:
+            a["answers"]["Q3","reference",i]=answer("异地还车","T001")
+            b["answers"]["Q3","behavior",i]=answer("")
+        table=self.f.citation_paths({"a":a,"b":b})["paired"]["behavior-minus-reference"]["recent"]
+        self.assertEqual(table["added"]["positions"],3)
+        self.assertEqual(table["added"]["gains"],0)
+        self.assertEqual(table["unpaired"]["positions"],3)
+        self.assertEqual(table["unpaired"]["before_hits"],0)
+        one=self.f.citation_paths({"a":a})["paired"]["behavior-minus-reference"]["recent"]["added"]
+        self.assertEqual((one["before_hits"],one["after_hits"],one["people_gaining"]),(0,3,1))
+
+    def test_citation_flow_rejects_invalid_inputs(self):
+        for args in (dict(width=True),dict(width=5),dict(all_rounds=1)):
+            with self.assertRaises(ERR):
+                self.f.citation_paths({"a":row()},**args)
+        with self.assertRaises(ERR):
+            self.f.citation_paths({})
+        for refs in (set(),{"V404"},{"V001","V002"}):
+            with self.assertRaises(ERR):
+                self.f.citation_paths({"x":dict(row(),older_refs=refs)})
+        d=row()
+        d["answers"]["Q3","behavior",1]=answer("合成文本","V999")
+        with self.assertRaises(ERR):
+            self.f.citation_paths({"x":d})
+
     @staticmethod
     def peer(score,labels,sector="rental",repeated=False):
         d=row()
