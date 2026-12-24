@@ -19,6 +19,7 @@ from validation_workflow import digest, new_dir, require
 
 ROOT = Path(__file__).resolve().parents[1]
 METHOD = "experience-update-v1"
+NEUTRAL_METHOD = "experience-update-v2"
 DETAIL = ("先在本人原话中核对对象、具体环节和限制。保留一个能区别同标签用户的条件，"
           "保留否定和例外，不用泛称替代它。只谈当时能证实的范围。"
           "如果新要求来自同伴或商家，不替本人改变取舍。问题已处理不证明态度反转。"
@@ -52,6 +53,7 @@ GENERIC = ("我的", "用户", "这次", "可能", "希望", "比较", "感觉",
 
 
 def signals(text):
+    """Frozen for the original short-question study and alpha.24–26 replay."""
     clean = text.strip()
     cues = []
     if OTHER.search(clean):
@@ -67,6 +69,53 @@ def signals(text):
     return cues
 
 
+# These route the next question only. Even a definite-sounding match cannot
+# establish completion, non-completion, who decided, or a preference shift.
+PROCESS = re.compile(r"到[账帐]|办妥|办好|退回|解决|处理|修复|退还|恢复正常|补发|受理|办结|办完|退款成功|退款中")
+CONTINUITY = re.compile(r"(?:没(?:有)?|未曾?|并非|不曾|并不|从未|不(?:会|想|打算)?)(?:再|真[的正])?改(?:过|了|变了?)?(?:主意|想法|看法|口|偏好|选择|立场)"
+                        r"|(?:想法|看法|主意|偏好|立场)(?:一直)?(?:没(?:有)?|未|不)(?:改)?变"
+                        r"|(?:仍然|依然|照旧|还是|依旧)(?:更|最|只)?(?:在意|看重|关心|选择|优先|喜欢)")
+INDIRECT = re.compile(r"假使|即使|转告|据称|也许|并不是|不算|不等于|不是说|还没决定|有人说|有人觉得"
+                      r"""|[他她]们?(?:说|觉得|认为|表示|告诉我)|对我说|和我说|跟我说|据[^，。！？\n]{1,12}所说|[『』‘’"']""")
+REVISIT = re.compile(r"改变了?(?:主意|想法|偏好|看法)|改了?(?:主意|口)"
+                     r"|(?:改成|改为|现在|如今|转而)(?:更|最|只|先|不再)?(?:在意|关心|看重|喜欢|选择|考虑|重视|优先)")
+# Short label, instruction for the model, open question for a human interview.
+PROBES = {
+    "progress_check": ("核实办理对象和进度", "先核实实际进度，不能据此推出结果或评价。",
+                       "说的是哪件事？最后一次确认时进展到哪一步？还有哪些不确定？"),
+    "continuity_check": ("核实原有考虑适用的范围", "保留否定和原有条件，不据此概括长期偏好。",
+                         "当时是怎么考虑的？这些考虑现在还适用吗？"),
+    "comparison_check": ("核对前后考虑和情境", "比较两端说法的对象和情境，保留仍适用的条件。",
+                         "当时和现在各考虑什么？说的是同一件事吗？条件有无不同？"),
+}
+
+
+def neutral_signals(text):
+    clean = unicodedata.normalize("NFKC", text).strip()
+    cues = []
+    if OTHER.search(clean):
+        cues.append("speaker")
+    # "没改主意" needs a scope check, not a request to explain a change.
+    rest = CONTINUITY.sub(" ", clean)
+    indirect_question = re.search(r"是否|会不会|能否",clean) and not CHANGE.fullmatch(clean)
+    if LIMIT.search(rest) or INDIRECT.search(clean) or indirect_question:
+        cues.append("conditional_or_reported")
+    if not cues:
+        if rest != clean:
+            cues.append("continuity_check")
+        elif CHANGE.fullmatch(clean) or REVISIT.search(clean):
+            cues.append("comparison_check")
+    if PROCESS.search(clean):
+        cues.append("progress_check")
+    return cues
+
+
+def signals_for(text, version):
+    if version in au.NEUTRAL_PROBE_VERSIONS:
+        return neutral_signals(text)
+    return signals(text)
+
+
 def fragments(text, width=3):
     """Literal windows only. Never cross punctuation, fields or template boundaries."""
     require(type(width) is int and 2 <= width <= 8, "Invalid fragment size")
@@ -78,6 +127,7 @@ def fragments(text, width=3):
 
 def reviewed_details(bundle, wire, links):
     """Count literal details in the exact cited clauses. No other quote can supply one."""
+    version = bundle.get("skill_version",au.VERSION)
     ev = bundle["evidence"]
     industry = bundle.get("industry_filter")
     sector = ab.target_industry(ev, industry)
@@ -113,12 +163,13 @@ def reviewed_details(bundle, wire, links):
                     continue
                 text = field["value"]
                 items.append({"ref": ref, "latest_visible_quote": au.date_value(row["date"]) == latest,
-                              "literal_overlap": bool(fragments(part) & fragments(text)), "cues": signals(text)})
+                              "literal_overlap": bool(fragments(part) & fragments(text)), "cues": signals_for(text, version)})
             if items:
                 records.append({"clause": i, "quotes": items})
         if records:
             report.append({"kind": a["kind"], "path": a["path"], "clauses": records})
-    return {"method": METHOD, "reviewed": report, "semantic_change_verified": False,
+    method = NEUTRAL_METHOD if version in au.NEUTRAL_PROBE_VERSIONS else METHOD
+    return {"method": method, "reviewed": report, "semantic_change_verified": False,
             "truncated": bundle["selection"]["visible_records_available"] > len(ev)}
 
 
@@ -147,6 +198,7 @@ def interview_notes(update):
                 text.append("核实处理结果是否真的改变了本人的选择。")
             if cues & {"before_after_wording", "possible_revision"}:
                 text.append("请分别说出当时与现在的考虑，以及改变发生的情境。")
+            text.extend(prompt[1] for key,prompt in PROBES.items() if key in cues)
             if text:
                 notes.append(mark+"　"+"".join(text))
     if notes:
@@ -194,7 +246,9 @@ def _path(old, added):
                                       if x["category"] and y["category"])}
 
 
-def compare(archive, industry, split, cutoff):
+def compare(archive, industry, split, cutoff, *, skill_version=au.VERSION):
+    require(skill_version in au.UPDATE_VERSIONS, "Unsupported update version")
+    method = NEUTRAL_METHOD if skill_version in au.NEUTRAL_PROBE_VERSIONS else METHOD
     a,b = periods(archive,industry,split,cutoff)
     prior=set()
     quotes=[]
@@ -204,9 +258,9 @@ def compare(archive, industry, split, cutoff):
                 continue
             phrase = unicodedata.normalize("NFKC",row["text"]).strip()
             quotes.append({"ref":f'V{len(quotes)+1:03d}', "date":row["date"],"period":period,
-                           "text":row["text"],"repeat":phrase in prior,"cues":signals(row["text"])})
+                           "text":row["text"],"repeat":phrase in prior,"cues":signals_for(row["text"],skill_version)})
             prior.add(phrase)
-    return {"method":METHOD,"skill":au.VERSION,"synthetic":archive.get("synthetic") is True,
+    return {"method":method,"skill":skill_version,"synthetic":archive.get("synthetic") is True,
             "industry":industry,"split":au.date_value(split).isoformat(),"cutoff":au.date_value(cutoff).isoformat(),
             "source_window_sha256":digest([a,b]),"survey_update":_path(a,b),"quotes":quotes,
             "explicit_opinion_change_verified":False,"model_calls":0}
@@ -237,6 +291,7 @@ def markdown(data):
     hints={"speaker":"核实是谁的经历或要求","conditional_or_reported":"核实假设、转述、否定或例外",
            "resolution":"区分事情解决与偏好改变","before_after_wording":"核对本人前后比较的对象与条件",
            "possible_revision":"核对说话人和前后立场"}
+    hints.update({key:probe[0] for key,probe in PROBES.items()})
     for p,name in (("earlier","较早原话"),("added","新增原话")):
         lines.extend(["","## "+name,""])
         items=[q for q in data["quotes"] if q["period"]==p]
@@ -249,9 +304,15 @@ def markdown(data):
             lines.append(f'- **{item["ref"]}**　{stamp(item["date"])}　'+plain(item["text"]))
             if notes:
                 lines.append("  - "+"。".join(notes)+"。")
-    lines.extend(["","## 研究员可向本人核实","","1. 请回忆这两段时间各自的一个具体场景，当时实际遇到什么限制？",
-                  "2. 两次考虑的是同一件事吗？谁提出了这个要求？有没有当时适用、现在不适用的条件？",
-                  "3. 如果需要重新选择，哪一步会让你改变主意？有没有一次恰好相反？","",
+    if data["method"]==NEUTRAL_METHOD:
+        prompts=["1. 能讲讲这两段时间各自的经历吗？当时有哪些选择？",
+                 "2. 当时谁在做决定？有没有其他人的要求或临时限制？",
+                 "3. 如果再选一次，哪些条件仍然适用？有没有不同的地方？"]
+    else:
+        prompts=["1. 请回忆这两段时间各自的一个具体场景，当时实际遇到什么限制？",
+                 "2. 两次考虑的是同一件事吗？谁提出了这个要求？有没有当时适用、现在不适用的条件？",
+                 "3. 如果需要重新选择，哪一步会让你改变主意？有没有一次恰好相反？"]
+    lines.extend(["","## 研究员可向本人核实","",*prompts,"",
                   "保留原话中的否定、对象和例外。词面提示只供核对，未自动认定本人改口或预测下次评分。"
                   "同时点的调查和原话不能据此拼为同一事件。原话编号仅供本报告使用。"])
     return "\n".join(lines)+"\n"
@@ -278,9 +339,8 @@ def run(action, dest, root, buyer_id, industry, split, cutoff):
         previous=dest/"update.json"
         require(not previous.is_symlink() and previous.is_file(),"Missing or linked update file")
         stored=au.read_object(previous)
-        # The first release used the same report schema and field semantics.
-        if stored.get("method")==METHOD and stored.get("skill") in ("2027.0.0-alpha.24","2027.0.0-alpha.25"):
-            data["skill"]=stored["skill"]
+        if stored.get("method")==METHOD and stored.get("skill") in ("2027.0.0-alpha.24","2027.0.0-alpha.25","2027.0.0-alpha.26"):
+            data=compare(archive,industry,split,cutoff,skill_version=stored["skill"])
     for name,body in (("update.json",au.canonical(data)+"\n"),("update.md",markdown(data))):
         path=dest/name
         if action=="build":

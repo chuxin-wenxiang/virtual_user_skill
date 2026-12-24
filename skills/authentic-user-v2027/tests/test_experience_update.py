@@ -104,6 +104,43 @@ class VisibleWindows(unittest.TestCase):
             self.assertNotIn("before_after_wording",u.signals(text))
         self.assertFalse(compare(profile(quotes=("以前想换日期",candidate)))["explicit_opinion_change_verified"])
 
+    def test_progress_is_a_question_even_for_negation_hearsay_and_mixed_objects(self):
+        for text in ("退款到账了","退款已到帐","改期已经办妥","问题还未解决","没有处理好了",
+                     "还在处理中","如果补发了","客服说退款已到账","押金到账了，赔付未到账","是否已经受理？"):
+            with self.subTest(text=text):
+                result=compare(profile(quotes=(text,)))
+                cues=result["quotes"][0]["cues"]
+                self.assertIn("progress_check",cues)
+                self.assertFalse(set(cues) & {"resolution","unfinished","comparison_check"})
+                self.assertIn("核实办理对象和进度",u.markdown(result))
+                self.assertFalse(result["explicit_opinion_change_verified"])
+
+    def test_denial_report_and_hypothesis_cannot_ask_why_the_person_switched(self):
+        direct="我以前更看重价格，现在更看重能否退订。"
+        for text in ("我没改主意","我没有改变主意","我没改口","我并非改口","我不打算改变想法",
+                     "我还是更在意隔音","我的立场没变","退款到账了，我没改主意"):
+            self.assertIn("continuity_check",u.neutral_signals(text))
+            self.assertNotIn("comparison_check",u.neutral_signals(text))
+        for text in ("朋友说"+direct,"如果"+direct,"“"+direct+"”","他说我改了主意",
+                     "航班改为明天出发","我没改期","我没有改日期","她说我没改口","我改口了吗？"):
+            self.assertFalse(set(u.neutral_signals(text)) & {"comparison_check","continuity_check"})
+        self.assertEqual(u.neutral_signals(direct),["comparison_check"])
+        self.assertEqual(u.neutral_signals("我改变了想法"),["comparison_check"])
+
+    def test_interview_notes_and_history_route_to_the_same_open_checks(self):
+        for text in ("我改了主意","我没改主意","退款到账了","朋友说我改了主意"):
+            d=compare(profile(quotes=(text,)))
+            v=dict(d["quotes"][0],latest_visible_quote=True,literal_overlap=True)
+            entry=dict(kind="topic_hypothesis",path=["hypotheses",0],clauses=[dict(clause=0,quotes=[v])])
+            notes="".join(u.interview_notes(dict(reviewed=[entry])))
+            self.assertTrue(notes)
+            self.assertNotIn("改变发生的情境",notes)
+            self.assertNotIn("会让你改变主意",u.markdown(d))
+            for key in set(v["cues"]) & u.PROBES.keys():
+                self.assertIn(u.PROBES[key][1],notes)
+        self.assertFalse(u.signals_for("退款到账了","2027.0.0-alpha.26"))
+        self.assertIn("possible_revision",u.signals_for("朋友说我改了主意","2027.0.0-alpha.25"))
+
     def test_literal_fragments_never_bridge_fields(self):
         self.assertEqual(u.fragments("性价比：非常好，服务态度满意。"),{"非常好"})
         self.assertEqual(u.fragments("退改。日期？"),set())

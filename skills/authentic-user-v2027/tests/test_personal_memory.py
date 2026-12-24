@@ -45,8 +45,8 @@ class Clues(unittest.TestCase):
         fixtures = [
             ("朋友说只想住安静的房间","speaker"),
             ("如果能提前取车我会重新考虑","conditional_or_reported"),
-            ("我以前更看重价格，现在更看重退改规则。","before_after_wording"),
-            ("退款已经到账，还是不想再用","resolution"),
+            ("我以前更看重价格，现在更看重退改规则。","comparison_check"),
+            ("退款已经到账，还是不想再用","progress_check"),
             ("本来以为免费，结算时却有附加费","expectation"),
             ("我没有改主意，还是想自己取车","limit"),
             ("临时改签，只能坐最后一班","recurrence"),
@@ -58,7 +58,31 @@ class Clues(unittest.TestCase):
                 self.assertFalse(data["attitude_change_confirmed"])
         self.assertNotIn("before_after_wording",pm.cues("朋友说我以前更看重价格，现在更看重退改规则。"))
         self.assertNotIn("resolution",pm.cues("并没有处理好了"))
-        self.assertIn("unfinished",pm.cues("问题还未解决"))
+        self.assertIn("progress_check",pm.cues("问题还未解决"))
+        self.assertIn("unfinished",pm.cues("问题还未解决",neutral=False))
+
+    def test_questions_do_not_treat_conditions_or_others_as_a_new_choice(self):
+        for text in ("朋友说我更看重价格","如果我更看重车况","她说我更愿意退款","我还是更在意价格"):
+            flags=pm.cues(text)
+            self.assertFalse(set(flags) & {"choice","comparison_check","possible_revision"})
+        self.assertIn("choice",pm.cues("我更看重车况"))
+        for text in ("退款到账了","退款未到账","押金到账了，赔付还没到账","客服说已经处理"):
+            d=make([(A,"退款要多久"),(B,text)])
+            prompt=pm.guidance(d,"priority",behavior=True)
+            self.assertIn(pm.PROBES["progress_check"][0],prompt)
+            self.assertNotIn("resolution",d["episodes"][1]["check"])
+            self.assertFalse(d["attitude_change_confirmed"])
+
+    def test_frozen_research_view_and_current_memory_have_separate_probes(self):
+        quotes=[dict(date=A,ref="V001",text="退款到账了"),dict(date=B,ref="V002",text="我没改口")]
+        old=pm.from_view(dict(surveys=[],feedback=quotes))
+        new=pm.index([],quotes)
+        self.assertEqual(old,pm.index([],quotes,neutral=False))
+        self.assertNotIn("progress_check",pm.triggered(old["episodes"]))
+        self.assertIn("progress_check",pm.triggered(new["episodes"]))
+        self.assertIn("continuity_check",pm.triggered(new["episodes"]))
+        self.assertNotIn(pm.PROBES["progress_check"][0],pm.guidance(old,"attitude",behavior=True))
+        self.assertIn(pm.PROBES["progress_check"][0],pm.guidance(new,"attitude",behavior=True))
 
     def test_repeats_do_not_outvote_new_requirement(self):
         x = make([(B,"网络 很慢"),(A,"网络很慢"),(C,"网络已恢复，我更看重房间隔音")])
@@ -72,7 +96,7 @@ class Clues(unittest.TestCase):
         old = "我只在意取车时间"
         cases = [(old,"echo"), ("同伴在意取车是否方便","speaker"),
                  ("取车问题已经处理好了","process"), ("如果不能取车","boundary"),
-                 ("我以前更看重取车时间，现在更看重取车地点。","revision"), ("取车地点很方便","parallel")]
+                 ("我以前更看重取车时间，现在更看重取车地点。","compare"), ("取车地点很方便","parallel")]
         for text,expected in cases:
             with self.subTest(expected=expected):
                 trace = make([(A,old),(B,text)])["topics"]["pickup_return"]
@@ -208,6 +232,17 @@ class PeriodChecks(unittest.TestCase):
         self.assertEqual(self.marks(["F004","F016"],early=False)["period_checks"],[])
         self.assertEqual(self.marks(["F016"])["period_checks"],[])
 
+    def test_only_the_actual_clause_can_trigger_a_status_check(self):
+        self.quote("F004")["text"]="退款到账了，我没改主意"
+        self.quote("F016")["text"]="朋友说我改了主意"
+        audit=self.marks(["F004"])
+        self.assertEqual(set(audit["reviewed"][0]["checks"]),{"continuity_check","progress_check"})
+        self.assertIn("〔F004〕"+pm.PROBES["progress_check"][1],pm.notes(audit))
+        other=self.marks(["F016"])
+        self.assertEqual(other["reviewed"][0]["checks"],["speaker"])
+        self.assertNotIn("进展到哪一步",str(pm.notes(other)))
+        self.assertNotIn("F004",str(pm.notes(other)))
+
     def test_wrong_time_and_other_industry_rejected(self):
         with self.assertRaises(ERR):
             self.marks(["F004"],early=False)
@@ -263,6 +298,23 @@ class Snapshot(unittest.TestCase):
         self.assertTrue(mh.run("verify",self.second,*ARGS,C)["verified"])
         with self.assertRaises(ERR):
             mh.run("build",self.first,*ARGS,C)
+
+    def test_previous_snapshot_verifies_and_upgrades_without_rewriting_it(self):
+        legacy=mh.snapshot(self.data,HOTEL,[B],format_version=mh.LEGACY_FORMAT)
+        (self.first/"memory.json").write_text(au.canonical(legacy[0])+"\n")
+        (self.first/"memory.md").write_text(mh.markdown(*legacy))
+        old={f:f.read_bytes() for f in self.first.iterdir()}
+        self.assertTrue(mh.run("verify",self.first,*ARGS,B)["verified"])
+        mh.run("advance",self.second,*ARGS,C,self.first)
+        d=mh.check(self.second,self.data,"demo-rich",HOTEL,C)
+        self.assertEqual(d,mh.snapshot(self.data,HOTEL,[B,C])[0])
+        self.assertEqual(d["format"],mh.FORMAT)
+        self.assertEqual(d["history"][:-1],legacy[0]["history"])
+        self.assertEqual(old,{f:f.read_bytes() for f in self.first.iterdir()})
+        for fmt in (mh.LEGACY_FORMAT,"unknown"):
+            (self.second/"memory.json").write_text(au.canonical(dict(d,format=fmt))+"\n")
+            with self.assertRaises(ERR):
+                mh.run("verify",self.second,*ARGS,C)
 
     def test_old_history_is_pinned_and_future_is_invisible(self):
         current = deepcopy(self.data)
@@ -330,9 +382,15 @@ class Snapshot(unittest.TestCase):
         args=(*ARGS,B,C)
         pm.eu.run("build",path,*args)
         f=path/"update.json"
-        value=dict(au.read_object(f),skill="2027.0.0-alpha.24")
-        f.write_text(au.canonical(value)+"\n")
-        self.assertTrue(pm.eu.run("verify",path,*args)["verified"])
+        for old in ("2027.0.0-alpha.26","2027.0.0-alpha.25","2027.0.0-alpha.24"):
+            value=pm.eu.compare(self.data,HOTEL,B,C,skill_version=old)
+            f.write_text(au.canonical(value)+"\n")
+            with self.assertRaises(ERR):
+                pm.eu.run("verify",path,*args)
+            (path/"update.md").write_text(pm.eu.markdown(value))
+            self.assertTrue(pm.eu.run("verify",path,*args)["verified"])
+            (path/"update.md").write_text("wrong version")
+        (path/"update.md").write_text(pm.eu.markdown(value))
         for edit in (dict(skill="2027.0.0-alpha.23"),dict(method="unknown"),
                      dict(source_window_sha256="replaced"),dict(quotes=[])):
             f.write_text(au.canonical(dict(value,**edit))+"\n")

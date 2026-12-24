@@ -119,7 +119,7 @@ def evidence_first(bundle, scope):
 
 def guided(bundle, scope):
     """Host entry point. Keep scoped() for replay of the earlier speaker-swap test."""
-    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25',au.VERSION},
+    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25','2027.0.0-alpha.26',au.VERSION},
             'Rebuild a current bundle for a scoped complaint interview')
     if bundle['skill_version'] in EVIDENCE_FIRST_VERSIONS:
         require(scope in SCOPES, 'Choose an explicit interview scope')

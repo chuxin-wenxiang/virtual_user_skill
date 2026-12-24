@@ -14,7 +14,8 @@ import source_registry as sr
 from validation_workflow import new_dir, require
 
 
-VERSION = "guided-time-comparison-v1"
+LEGACY_VERSION = "guided-time-comparison-v1"
+VERSION = "guided-time-comparison-v2"
 
 
 def key(row):
@@ -79,7 +80,7 @@ def round_view(run,split):
             used.add((key(r),field))
             out["cited"].append({"clause":i+1,"ref":ref,"date":r["date"],"field":field,
                                  "value":f["value"],"new":au.date_value(r["date"])>=split,
-                                 "cues":eu.signals(f["value"]) if field=="text" else []})
+                                 "cues":eu.signals_for(f["value"],bundle["skill_version"]) if field=="text" else []})
     return out,used
 
 
@@ -155,7 +156,8 @@ def compare(before,after):
     dates={au.date_value(row["date"]) for row in added if row["kind"]=="survey"}
     old_text={r["text"].strip() for r in old["evidence"] if r["kind"]=="verbatim"}
     quotes=[r for r in added if r["kind"]=="verbatim"]
-    return {"protocol":VERSION,"scope":scope,"question":old["question"],"industry":old["industry_filter"],
+    protocol=VERSION if old["skill_version"] in au.NEUTRAL_PROBE_VERSIONS else LEGACY_VERSION
+    return {"protocol":protocol,"scope":scope,"question":old["question"],"industry":old["industry_filter"],
             "rounds":[a,b],"new_survey_times":len(dates),"new_quote_records":len(quotes),
             "detail":detail_review(old["evidence"],added,b) if scope=="priority" else None,
             "attitude":attitude_review(old["evidence"],added,b) if scope=="attitude" else None,
@@ -210,6 +212,7 @@ def markdown(report):
                 lines.append("  - 核实事情处理后，本人的选择依据是否真的改变。")
             if "conditional_or_reported" in v["cues"]:
                 lines.append("  - 留意否定、假设、转述或引语。")
+            lines.extend("  - "+eu.PROBES[key][2] for key in v["cues"] if key in eu.PROBES)
     lines.extend(["","## 哪些依据变了",""])
     if report["same_wording"] is None:
         lines.append("至少一轮缺少可比判断。不能判为维持或改变。")
@@ -259,8 +262,9 @@ def markdown(report):
                 lines.append("估计首句没有同时引用两端分数。报告中的历史对照不补作该句依据。")
             if path["category_crossings"]:
                 lines.append("优先核实这次变化是否只发生在一个场景，哪些条件再出现时会保持或改变原选择。不能据此预报下一次变档。")
-    lines.extend(["","## 建议先听本人回忆","",
-                  "两次选择时各遇到什么限制？是谁提出这个要求？当时哪个条件最重要，有没有相反的例子？","",
+    question=("两次经历中各有哪些选择？谁参与了决定？当时各自考虑了什么？有没有相似或不同的情况？"
+              if report["protocol"]==VERSION else "两次选择时各遇到什么限制？是谁提出这个要求？当时哪个条件最重要，有没有相反的例子？")
+    lines.extend(["","## 建议先听本人回忆","",question,"",
                   "这份对照不能验证生成相互独立，也不能证明本人立场或行为改变。"])
     return "\n".join(lines)+"\n"
 

@@ -2,9 +2,11 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.26](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.26) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.27](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.27) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
+
+[Alpha.27](skills/authentic-user-v2027/references/memory-alpha25.md) asks about the progress of a service request separately from the person’s own preferences. Follow-up questions allow for unchanged views, reported speech and hypothetical outcomes. Existing memory snapshots can be verified and advanced into a new directory. These changes were checked offline.
 
 Alpha.26 aligns interview prompts and reports with evidence depth. Limited histories can support a description of prior ratings and, when the person's words support it, a conditional response. The next rating stays unknown. This revision was tested offline.
 

@@ -55,6 +55,20 @@ class Comparisons(unittest.TestCase):
                     self.assertIn("没有直接引用新增字段",up.markdown(d))
                     self.assertNotIn("同行的朋友最近",up.markdown(d))
 
+    def test_open_questions_come_from_the_cited_field(self):
+        first,second=[up.repeat.verified(p) for p in (self.first,self.second)]
+        d=up.compare(first,second)
+        self.assertEqual(d["protocol"],up.VERSION)
+        body=up.markdown(d)
+        self.assertIn(up.eu.PROBES["comparison_check"][2],body)
+        self.assertNotIn("改变发生的情境",body)
+        self.assertNotIn("是谁提出这个要求",body)
+        entry=d["rounds"][1]["cited"][0]
+        entry.update(value="退款到账了，没改主意",cues=up.eu.neutral_signals("退款到账了，没改主意"))
+        for key in ("progress_check","continuity_check"):
+            self.assertEqual(up.markdown(d).count(up.eu.PROBES[key][2]),1)
+        self.assertNotIn("处理后",up.markdown(d))
+
     def test_only_reviewed_first_estimate_clause_and_comparable_direction(self):
         paths=[]
         for dt,ref,grade in (("2026-01-01","F014","promoter"),("2026-03-01","F020","detractor")):

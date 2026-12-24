@@ -1,12 +1,14 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.26` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.27` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+
+**[alpha.27 追问示例](references/memory-alpha25.md#如何核实处理进度和本人取舍)**　遇到“退款到账了，我没改主意”，先询问哪笔款项、进展到哪一步，再核对原先考虑是否仍适用。转述和假设先核实来源。旧快照可验证并推进到新目录。此次只做离线验证。
 
 **alpha.26 访谈边界**　没有可用记录时只说明未知。只有评分或标签时只列历史事实。有少量原话可概括过去并核对有依据的条件反应。仅在资料达到 `individual_memory` 且证据足够时，才可提出偏好假设或按题估计下次同业评价。下方试验测的是 alpha.25 短题。
 
 **[alpha.25 动态个人记忆](references/memory-alpha25.md)**　[合成演示](examples/memory-demo.md)把新旧条件按原话和时间放在一起。早先说过的要求会保留，处理进度、评分变化和本人改口分别核对。普通访谈自动从当次摘录重建，长期跟踪可在本机另存多轮快照。
 
-**[alpha.25 新 24 人专项](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.25/research/v2027/results-memory.md)**　解释中保留本人近期特有字词的次数从 20/72 增至 31/72，较早特有字词从 31/72 降至 28/72。新版在审核后提示哪些分句只引了近期原话，便于核实过去的条件今天是否仍适用。类别题三组命中 58、62、65 次，均低于沿用最近档的 69 次。唯一一位后续变档者未被识别。短题试验不代表完整访谈效果，独立语义评审待收。
+**[alpha.25 新 24 人专项](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/428086762bafd597c79a55a2f55abfff7e0bc8de/research/v2027/results-memory.md)**　解释中保留本人近期特有字词的次数从 20/72 增至 31/72，较早特有字词从 31/72 降至 28/72。新版在审核后提示哪些分句只引了近期原话，便于核实过去的条件今天是否仍适用。类别题三组命中 58、62、65 次，均低于沿用最近档的 69 次。唯一一位后续变档者未被识别。短题试验不代表完整访谈效果，独立语义评审待收。
 
 **[alpha.24 怎样判断新增经历带来了什么](references/update-alpha24.md)**　[历史核对](examples/update-demo.md)按时间列出同业调查与原话。[两份访谈对照](examples/updated-interviews-demo.md)区分一直可见的依据和后来才出现的依据。先问清谁在什么条件下做选择，再讨论判断是否要更新。
 
@@ -39,13 +41,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.26) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.27) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.26.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.27.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.26.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.27.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。

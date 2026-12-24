@@ -14,7 +14,8 @@ from validation_workflow import digest, new_dir, require
 
 
 ROOT = Path(__file__).resolve().parents[1]
-FORMAT = "memory-history-v1"
+LEGACY_FORMAT = "memory-history-v1"
+FORMAT = "memory-history-v2"
 
 
 def sources(archive, industry, cutoff):
@@ -33,13 +34,14 @@ def sources(archive, industry, cutoff):
     return surveys, feedback, rows
 
 
-def snapshot(archive, industry, boundaries):
+def snapshot(archive, industry, boundaries, *, format_version=FORMAT):
+    require(format_version in (LEGACY_FORMAT, FORMAT), "Unknown memory format")
     require(isinstance(boundaries, list) and boundaries, "Missing cutoffs")
     times = [au.date_value(b) for b in boundaries]
     require(times == sorted(set(times)), "Cutoffs must strictly increase")
     points = [t.isoformat() for t in times]
     surveys, quotes, records = sources(archive, industry, points[-1])
-    memory = pm.index(surveys, quotes)
+    memory = pm.index(surveys, quotes, neutral=format_version==FORMAT)
     # Commit to the records used at each previous cutoff, not just their counts or dates.
     history = [{"before":t, "visible_sha256":digest([r for r in records if r["date"] < t])}
                for t in points]
@@ -57,7 +59,7 @@ def snapshot(archive, industry, boundaries):
                  earlier_only=sorted(previous.keys()-fresh.keys()),
                  seen_again=sorted(previous.keys() & fresh.keys()),
                  first_seen=sorted(fresh.keys()-previous.keys()))
-    return {"format":FORMAT, "industry":industry, "synthetic":archive.get("synthetic") is True,
+    return {"format":format_version, "industry":industry, "synthetic":archive.get("synthetic") is True,
             "history":history, "index":memory, "delta":delta}, surveys, quotes
 
 
@@ -108,8 +110,9 @@ def markdown(data, surveys, quotes):
                   "请回忆当时做选择的过程。哪些条件影响了你当时的判断？", ""])
     if len({e["date"] for e in index["episodes"]})>1:
         lines.extend([pm.CONTEXTS[pm.context_check(index)], ""])
-    for key, refs in pm.triggered(index["episodes"]).items():
-        lines.append("- 〔"+"、".join(refs)+"〕"+pm.PROBES[key][1])
+    probes = pm.probes_for(index)
+    for key, refs in pm.triggered(index["episodes"], probes).items():
+        lines.append("- 〔"+"、".join(refs)+"〕"+probes[key][1])
     lines.extend(["", "以上只提供原话定位和追问。是否改变立场、原因和之后的选择都待核实。"])
     return "\n".join(lines)+"\n"
 
@@ -130,9 +133,9 @@ def check(directory, archive, buyer_id, industry, cutoff=None):
     identity = au.read_object(directory/"subject-check.json")
     require(identity == subject_check(buyer_id,identity.get("salt")), "Different local subject")
     saved = au.read_object(directory/"memory.json")
-    require(saved.get("industry")==industry and saved.get("format")==FORMAT, "Different industry or format")
+    require(saved.get("industry")==industry and saved.get("format") in (LEGACY_FORMAT, FORMAT), "Different industry or format")
     boundaries = [t["before"] for t in saved["history"]]
-    expected, scores, quotes = snapshot(archive,industry,boundaries)
+    expected, scores, quotes = snapshot(archive,industry,boundaries,format_version=saved["format"])
     if cutoff is not None:
         require(au.date_value(cutoff)==au.date_value(boundaries[-1]), "Unexpected final cutoff")
     for filename, body in (("memory.json",au.canonical(expected)+"\n"),

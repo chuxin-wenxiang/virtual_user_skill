@@ -2,7 +2,9 @@
 
 ## v2027 预览版
 
-[下载 alpha.26](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.26) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
+[下载 alpha.27](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.27) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
+
+[alpha.27 追问示例](skills/authentic-user-v2027/references/memory-alpha25.md#如何核实处理进度和本人取舍)将办理进度、本人取舍和他人意见分开核实。遇到“我没改主意”，先确认原来的考虑今天是否仍适用。旧记忆可核验并更新到新目录。此修订仅做离线验证。
 
 alpha.26 修正了访谈提示与报告。资料有限时，过去的评价只能作为历史参照。有原话支持时可核对条件反应，下次评分仍记为未知。本次修订仅做了离线验证。
 

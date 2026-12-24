@@ -13,6 +13,7 @@ from validation_workflow import require
 
 
 METHOD = "personal-memory-v1"
+NEUTRAL_METHOD = "personal-memory-v2"
 TOPICS = dict(price="费用", network="网络", pickup_return="取还车", service="服务",
               cleanliness="清洁", questionnaire="问卷", refund="退款退订", compensation="赔付",
               deposit="押金", invoice="发票", confirmation="确认出票", credit_stay="信用住",
@@ -40,7 +41,7 @@ CUES = {
     "constraint":"核实当时可选项", "recurrence":"核实发生范围",
 }
 # Triggered probes, never weights, model outputs, tags, or diagnostic scores.
-PROBES = {
+LEGACY_PROBES = {
     "speaker": ("他人意见与本人选择分开。", "当时分别是谁提出了什么要求？如果独自决定，会怎样选？"),
     "expectation": ("只有事前标准与实际结果都明示才谈落差。", "当时原先预期怎样？实际怎样？换个标准还会有同样感受吗？"),
     "constraint": ("受限选择不能写成自愿偏好。", "当时有哪些可行选择？如果限制解除，哪些选择会改变？"),
@@ -51,6 +52,22 @@ PROBES = {
     "possible_revision": ("先核对是否为本人当下改口。", "这次和上一次分别是怎样取舍的？适用的场景是否相同？"),
     "choice": ("用真实取舍核对态度与行动的差别。", "最近一次实际怎么选的？有没有一次说得相似、选择却不同？"),
 }
+# Keep old response files byte-reproducible, including their questions.
+PROBES = {
+    "speaker": ("他人意见与本人选择分开。", "当时有哪些人参与？你自己是怎么考虑的？"),
+    "expectation": ("事前标准与实际结果都明示才谈落差。", "事前有没有具体预期？当时实际发生了什么？"),
+    "constraint": ("受限选择不能写成自愿偏好。", "当时有哪些可行选择？如果条件不同，你会怎样考虑？"),
+    "recurrence": ("区分一次情境与反复出现的条件。", "还有没有类似或不同的经历？当时的条件怎样？"),
+    "choice": ("分开核实本人取舍与实际行动。", "当时是怎么考虑的？后来有没有实际作出选择？"),
+    **{key:(instruction,question) for key,(_,instruction,question) in eu.PROBES.items()},
+}
+CUES.update({key:probe[0] for key,probe in eu.PROBES.items()})
+
+
+def probes_for(data):
+    return PROBES if data["method"] == NEUTRAL_METHOD else LEGACY_PROBES
+
+
 CONTEXTS = {
     "similar":"两端有相似用词。核对同一具体条件下的取舍是否相反，或只是描述结果不同。",
     "different":"前后提及不同环节。先查情境或可选项是否变了，不能把换场景当成改口。",
@@ -60,14 +77,17 @@ REVIEW = ("记忆索引只供查找。分句不得用索引、其他原话或心
           "检查选择是否受限制，预期、结果与评价是否各有原文，单次表述是否被写成稳定特质。")
 
 
-def cues(text):
+def cues(text, *, neutral=True):
     """High recall flags. A match is not a finding about a speaker, sentiment or intent."""
-    result = eu.signals(text)
-    if UNFINISHED.search(text):
+    result = eu.neutral_signals(text) if neutral else eu.signals(text)
+    if not neutral and UNFINISHED.search(text):
         result = [x for x in result if x != "resolution"]
         result.append("unfinished")
     for key, rule in (("limit", DENIAL), ("choice", PREFERENCE), ("expectation", EXPECT),
                       ("constraint", CONTROL), ("recurrence", STABILITY)):
+        if neutral and key == "choice" and any(k in result for k in (
+                "speaker","conditional_or_reported","continuity_check","comparison_check")):
+            continue
         if rule.search(text):
             result.append(key)
     return result
@@ -81,7 +101,7 @@ PATHS = {
     "new":"新增话题，先核实原来如何考虑", "older":"旧条件，等待确认是否沿用",
     "echo":"措辞重复，不增加独立支持", "speaker":"先分清谁在作选择",
     "boundary":"先核对例外、假设和发生条件", "process":"核对进展与评价是否同步",
-    "revision":"核实是否在相同条件下改口", "parallel":"两端都有提及，核对取舍是否相同",
+    "compare":"核实前后选择与条件是否相同", "revision":"核实是否在相同条件下改口", "parallel":"两端都有提及，核对取舍是否相同",
 }
 
 
@@ -98,10 +118,12 @@ def trace(items):
         route = "echo"
     elif "speaker" in checks:
         route = "speaker"
-    elif checks & {"unfinished","resolution"}:
+    elif checks & {"unfinished","resolution","progress_check"}:
         route = "process"
-    elif "conditional_or_reported" in checks:
+    elif checks & {"conditional_or_reported","continuity_check"}:
         route = "boundary"
+    elif any("comparison_check" in e["check"] for e in new):
+        route = "compare"
     elif any("before_after_wording" in e["check"] for e in new):
         route = "revision"
     elif checks & {"limit","constraint"}:
@@ -112,7 +134,7 @@ def trace(items):
             "distinct_wording_dates":len({e["date"] for e in items if not e["repeat_of"]})}
 
 
-def index(surveys, quotes, *, partial=False):
+def index(surveys, quotes, *, partial=False, neutral=True):
     """Use only dated survey scores and quoted text. Never join feedback to a survey."""
     refs = set()
     def stamp(row):
@@ -153,13 +175,13 @@ def index(surveys, quotes, *, partial=False):
         # Shared subject matter is not agreement. Never count a copied phrase as an independent vote.
         names = sr.topics(text) | {k for k,(_,rule) in EXTRA.items() if re.search(rule,text)}
         item = {"ref":ref, "date":day, "recent":day==latest, "repeat_of":wording.get(value),
-                "topics":sorted(names), "check":cues(text)}
+                "topics":sorted(names), "check":cues(text,neutral=neutral)}
         wording.setdefault(value, ref)
         episodes.append(item)
         for name in names:
             topics[name].append(item)
     links = {k:trace(items) for k, items in sorted(topics.items())}
-    return {"method":METHOD, "partial":partial, "surveys":trail, "last_step":path,
+    return {"method":NEUTRAL_METHOD if neutral else METHOD, "partial":partial, "surveys":trail, "last_step":path,
             "episodes":episodes, "topics":links, "attitude_change_confirmed":False}
 
 
@@ -183,7 +205,8 @@ def from_bundle(bundle):
             surveys.append(dict(date=r["date"], score=r["score"], ref=catalogue[r["id"],"score"]))
         elif (r["id"],"text") in catalogue:
             quotes.append(dict(date=r["date"], text=r["text"], ref=catalogue[r["id"],"text"]))
-    return index(surveys, quotes, partial=not complete)
+    return index(surveys, quotes, partial=not complete,
+                 neutral=bundle.get("skill_version",au.VERSION) in au.NEUTRAL_PROBE_VERSIONS)
 
 
 def from_view(view):
@@ -192,12 +215,15 @@ def from_view(view):
     for r in view["surveys"]:
         require(len(r["scores"]) == 1, "Need a single visible survey score")
         votes.append({"date":r["date"], "score":r["scores"][0], "ref":r["ref"]})
-    return index(votes, view["feedback"])
+    # Freeze the study arms to the alpha.25 protocol, even in later readers.
+    return index(votes, view["feedback"], neutral=False)
 
 
-def triggered(episodes):
+def triggered(episodes, probes=None):
+    if probes is None:
+        probes = LEGACY_PROBES | PROBES
     return {k:[e["ref"] for e in episodes if k in e["check"]]
-            for k in PROBES if any(k in e["check"] for e in episodes)}
+            for k in probes if any(k in e["check"] for e in episodes)}
 
 
 def hint(item):
@@ -256,8 +282,9 @@ def guidance(data, scope, *, behavior, limited=False):
         lines.append("以下只作反证检查，不输出心理标签。想一想条件不变或解除时，哪种解释仍成立。"
                      "人物、条件或时点不同就缩小结论，不能用机制补写原文。")
         lines.append(CONTEXTS[context_check(data)])
-        for k, refs in triggered(data["episodes"]).items():
-            lines.append("、".join(refs)+"　"+PROBES[k][0])
+        probes = probes_for(data)
+        for k, refs in triggered(data["episodes"], probes).items():
+            lines.append("、".join(refs)+"　"+probes[k][0])
         if limited:
             lines.append("只把相反解释用于核实已有条件。原话没说的反应留作未知。")
         elif scope == "attitude":
@@ -278,6 +305,8 @@ def reviewed(bundle, update):
     # Dates from the selected, same-industry excerpt only determine whether two
     # periods are available. No unreviewed field is appended to the citations.
     index_data = from_bundle(bundle)
+    method = NEUTRAL_METHOD if bundle.get("skill_version",au.VERSION) in au.NEUTRAL_PROBE_VERSIONS else METHOD
+    probes = PROBES if method == NEUTRAL_METHOD else LEGACY_PROBES
     episodes = {e["ref"]:e for e in index_data["episodes"]} if index_data else {}
     two_periods = any(not e["recent"] for e in episodes.values())
     for unit in update["reviewed"]:
@@ -293,16 +322,16 @@ def reviewed(bundle, update):
                 overlap[side] |= source["literal_overlap"]
                 field = book[ref]
                 require(field["field"]=="text", "Only a reviewed quotation can supply a probe")
-                keys = cues(field["value"])
+                keys = episodes[ref]["check"]
                 checks.append({"path":unit["path"], "clause":part["clause"], "ref":ref,
-                               "checks":[key for key in PROBES if key in keys],
+                               "checks":[key for key in probes if key in keys],
                                "earlier":not source["latest_visible_quote"]})
             if two_periods and sides["recent"]:
                 repeated = all(episodes[r]["repeat_of"] and not episodes[episodes[r]["repeat_of"]]["recent"]
                                for r in sides["recent"])
                 coverage.append({"path":unit["path"], "clause":part["clause"], **sides,
                                  "literal_overlap":overlap, "repeated_recent":repeated})
-    return {"method":METHOD, "reviewed":checks, "period_checks":coverage,
+    return {"method":method, "reviewed":checks, "period_checks":coverage,
             "verified_change":False, "writes_to_profile":0}
 
 
@@ -322,7 +351,10 @@ def period_notes(audit):
         if check["repeated_recent"]:
             prompt = "最近引文与较早文字重复。请核实是否同一次经历，不增加独立支持。"
         elif not check["earlier"]:
-            prompt = "可问“以前做选择时考虑了什么？今天哪些条件仍适用，哪些有变化？”"
+            if audit["method"] == NEUTRAL_METHOD:
+                prompt = "可问“以前做选择时考虑了什么？今天哪些条件仍适用？有没有不同？”"
+            else:
+                prompt = "可问“以前做选择时考虑了什么？今天哪些条件仍适用，哪些有变化？”"
         elif not all(check["literal_overlap"].values()):
             prompt = "至少一端未匹配到连续三字的非通用片段。请核对意译、否定和适用条件。"
         else:
@@ -342,7 +374,7 @@ def notes(audit):
         for key in check["checks"]:
             if (check["ref"],key) not in seen:
                 seen.add((check["ref"],key))
-                lines.append("〔"+check["ref"]+"〕"+PROBES[key][1])
+                lines.append("〔"+check["ref"]+"〕"+probes_for(audit)[key][1])
     if lines:
         lines.insert(0,"先让本人自由回忆。以下只列实际引用触发的核实问题，不预设发生了转变。")
     return lines

@@ -208,7 +208,7 @@ def run(action, directory, profiles, buyer_id, industry, cutoff, since=None, ter
         require(counts.is_file() and not counts.is_symlink(), 'Missing or linked counts')
         # These releases use the same counting algorithm and byte layout. Recompute everything.
         old_version = au.read_object(counts).get('skill_version')
-        if old_version in ('2027.0.0-alpha.17','2027.0.0-alpha.18','2027.0.0-alpha.19','2027.0.0-alpha.20','2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25'):
+        if old_version in ('2027.0.0-alpha.17','2027.0.0-alpha.18','2027.0.0-alpha.19','2027.0.0-alpha.20','2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25','2027.0.0-alpha.26'):
             report['skill_version'] = old_version
     artifact = files(report, ledger)
     binding=dest/'subject-check.json'
