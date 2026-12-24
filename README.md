@@ -2,9 +2,11 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.25](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.25) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.26](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.26) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
+
+Alpha.26 aligns interview prompts and reports with evidence depth. Limited histories can support a description of prior ratings and, when the person's words support it, a conditional response. The next rating stays unknown. This revision was tested offline.
 
 [Alpha.25](skills/authentic-user-v2027/references/memory-alpha25.md) rebuilds personal memory from dated, same-industry evidence. The [synthetic example](skills/authentic-user-v2027/examples/memory-demo.md) shows how an earlier pricing concern stays on record when new comments focus on cancellation terms. The interview checks personal choices, external constraints and changes in ratings separately. Model answers never become source records.
 

@@ -1,6 +1,8 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.25` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.26` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+
+**alpha.26 访谈边界**　没有可用记录时只说明未知。只有评分或标签时只列历史事实。有少量原话可概括过去并核对有依据的条件反应。仅在资料达到 `individual_memory` 且证据足够时，才可提出偏好假设或按题估计下次同业评价。下方试验测的是 alpha.25 短题。
 
 **[alpha.25 动态个人记忆](references/memory-alpha25.md)**　[合成演示](examples/memory-demo.md)把新旧条件按原话和时间放在一起。早先说过的要求会保留，处理进度、评分变化和本人改口分别核对。普通访谈自动从当次摘录重建，长期跟踪可在本机另存多轮快照。
 
@@ -37,13 +39,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.25) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.26) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.25.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.26.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.25.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.26.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。

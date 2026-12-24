@@ -49,6 +49,96 @@ class EvidenceFirst(unittest.TestCase):
         self.assertNotIn('latest_score',au.render_prompt(self.bundle))
         self.assertIn('derived_summary',self.bundle)
 
+    def depth_bundles(self):
+        for level,profile,day,industry in (
+                ('insufficient','demo-rich','2025-01-01','domestic_hotel'),
+                ('facts_only','demo-sparse','2026-01-01',None),
+                ('limited_attitude','demo-rich','2025-09-25 10:00:00','domestic_hotel'),
+                ('individual_memory','demo-rich','2026-01-01','domestic_hotel')):
+            b=au.prepare(ROOT/'examples/profiles',profile,'怎样评价这次经历？',cutoff=day,industry=industry)
+            self.assertEqual(level,b['capability']['level'])
+            yield level,b
+
+    def test_opening_request_respects_schema_in_all_four_levels(self):
+        for level,b in self.depth_bundles():
+            for scope in ('attitude','priority','general'):
+                with self.subTest(level=level,scope=scope):
+                    text=au.render_prompt(b) if scope=='general' else it.initial(b,scope)['prompt.txt']
+                    rules=text.split('输出一个绑定包')[0]
+                    props=fp.guided_schema(b,scope)['properties']
+                    self.assertEqual('只估计下一次同业' in rules,scope=='attitude' and level=='individual_memory')
+                    self.assertEqual('选一个证据最强' in rules,scope=='priority' and level=='individual_memory')
+                    self.assertEqual('才考虑 prediction' in rules,scope=='general' and level=='individual_memory')
+                    self.assertEqual('prediction 必须为 null' in rules,props['prediction']=={'type':'null'})
+                    if level=='insufficient':
+                        self.assertIn('只在 unknowns 中说明资料缺口',rules)
+                        self.assertNotIn('facts 只选',rules)
+                        self.assertEqual(props['facts']['maxItems'],0)
+                    if level=='facts_only':
+                        self.assertIn('只核对可见历史字段',rules)
+                        self.assertTrue(all(props[g]['maxItems']==0 for g in dp.GROUPS))
+                    if level=='limited_attitude':
+                        self.assertIn('原话有限',rules)
+                        self.assertEqual(props['hypotheses']['maxItems'],0)
+
+    def test_legacy_depth_prompts_remain_bound_to_their_version(self):
+        for level,b in self.depth_bundles():
+            old=dict(b,skill_version='2027.0.0-alpha.25')
+            old['bundle_sha256']=au.bundle_digest(old)
+            self.assertIn('只估计下一次同业',fp.guided(old,'attitude'))
+            self.assertIn('选一个证据最强',fp.guided(old,'priority'))
+            self.assertIn('才考虑 prediction',au.render_prompt(old))
+            for scope in (*fp.SCOPES,'general'):
+                previous=dp.generation_policy(scope,level,skill_version=old['skill_version'])
+                current=dp.generation_policy(scope,level)
+                changed=scope in ('attitude','priority','general') and level!='individual_memory'
+                self.assertEqual(current!=previous,changed)
+
+    def test_new_and_frozen_requests_use_matching_version_index(self):
+        context={'evidence':self.history,'target_industry':'rental','capability':{'level':'limited_attitude'},
+                 'source_catalogue':sr.catalogue(self.history),'source_map':sr.record_map(self.history)}
+        prompts={q:{'payload':{'question_id':q,'question':q,'user_context':context}} for q in dp.TASKS}
+        old='2027.0.0-alpha.25'
+        for version in (old,au.VERSION):
+            run=dict(skill_version=version,model_config=freeze_plan.preset('test','judge'),
+                     generation_requests=vw.request_index(prompts,skill_version=version))
+            for question in prompts:
+                actual=vw.request_for(run,{'prompt':question},prompts,'LOCAL',None)
+                self.assertEqual(actual,dp.request(prompts[question]['payload'],skill_version=version))
+                self.assertEqual('只估计下一次同业' in actual[0],version==old and question=='Q2')
+            run['skill_version']=old if version==au.VERSION else au.VERSION
+            for question in ('Q2','Q3'):
+                with self.assertRaises(au.InputError):
+                    vw.request_for(run,{'prompt':question},prompts,'LOCAL',None)
+
+    def test_restricted_report_distinguishes_history_from_abstention(self):
+        def render(b):
+            answer=it.initial(b,'attitude')['answer.template.json']
+            answer['wire_answer']['unknowns']=['limited_history']
+            checked=it.candidate(b,'attitude',answer)['answer.checked.json']
+            review=dict(review_version=4,evidence_sha256=vw.digest(b['evidence']),
+                        wire_sha256=vw.digest(checked['wire_answer']),items=[])
+            return it.delivered(b,'attitude',answer,checked,review)['interview.md']
+        for level,b in self.depth_bundles():
+            old=dict(b,skill_version='2027.0.0-alpha.25')
+            old['bundle_sha256']=au.bundle_digest(old)
+            self.assertIn('沿用最近一次的估计',render(old))
+            body=render(b)
+            if level=='individual_memory':
+                self.assertIn('AI 未给出可交付的类别',body)
+                self.assertIn('沿用最近一次的估计',body)
+                continue
+            self.assertIn('下次同业评分未知',body)
+            self.assertNotIn('的估计为',body)
+            self.assertNotIn('未给出可交付的类别',body)
+            if level=='insufficient':
+                self.assertNotIn('脚本对照',body)
+                self.assertNotIn('近期同业调查评分变化',body)
+            else:
+                self.assertIn('脚本对照 · 仅描述历史',body)
+                self.assertIn('所选最近一次有分调查的类别',body)
+                self.assertIn('所选调查的历史众数',body)
+
     def test_old_interview_is_replayed_without_the_new_contract(self):
         old=copy.deepcopy(self.bundle)
         old['skill_version']='2027.0.0-alpha.19'

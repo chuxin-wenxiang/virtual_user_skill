@@ -2,7 +2,9 @@
 
 ## v2027 预览版
 
-[下载 alpha.25](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.25) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
+[下载 alpha.26](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.26) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
+
+alpha.26 修正了访谈提示与报告。资料有限时，过去的评价只能作为历史参照。有原话支持时可核对条件反应，下次评分仍记为未知。本次修订仅做了离线验证。
 
 **现阶段适合查证据、准备真人访谈和设计追问。** [alpha.25 动态个人记忆](skills/authentic-user-v2027/references/memory-alpha25.md)将早期要求和新增经历放在一起核实。[合成示例](skills/authentic-user-v2027/examples/memory-demo.md)展示怎样保留费用方面的旧条件，并核对最新的退改要求。历史评分变化、问题处理与本人改口分别呈现。
 

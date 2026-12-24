@@ -95,7 +95,8 @@ def evidence_first(bundle, scope):
     level = bundle['capability']['level']
     # Keep the complete signed bundle on disk. Do not cue a specific forecast.
     shown = {k:v for k,v in bundle.items() if k!='derived_summary'}
-    instructions = dp.generation_policy(scope,level,policy=dp.version_policy(bundle['skill_version']))
+    version = bundle['skill_version']
+    instructions = dp.generation_policy(scope,level,policy=dp.version_policy(version),skill_version=version)
     if bundle['skill_version'] in au.REPORT_CONTEXT_VERSIONS and level == 'individual_memory' and ic.host_rules(scope):
         instructions += '\n' + ic.host_rules(scope)
     if (bundle['skill_version'] in au.UPDATE_VERSIONS and scope in ('priority','attitude')
@@ -118,7 +119,7 @@ def evidence_first(bundle, scope):
 
 def guided(bundle, scope):
     """Host entry point. Keep scoped() for replay of the earlier speaker-swap test."""
-    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24',au.VERSION},
+    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25',au.VERSION},
             'Rebuild a current bundle for a scoped complaint interview')
     if bundle['skill_version'] in EVIDENCE_FIRST_VERSIONS:
         require(scope in SCOPES, 'Choose an explicit interview scope')

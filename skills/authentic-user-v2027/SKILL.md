@@ -2,7 +2,7 @@
 name: authentic-user-v2027
 description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、核对同业评分、建立动态个人记忆、比较新增经历前后的判断、统计个人历史标签或指定词频次、核对原话与推断、比较同一人重复回答的差异，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.25"
+  version: "2027.0.0-alpha.26"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -36,8 +36,8 @@ python3 scripts/interview.py start --dir "$D" --buyer-id USER_ID --question '下
 |---|---|---|
 | 一般经历、是否联系过客服、退款等 | `experience` | 只答所问。退款和赔偿分开核对 |
 | 本人投诉后是否实际获赔、赔付金额 | `complaint` | 按[投诉赔付规则](references/complaint-alpha21.md)逐句核对。不能确认获赔时保留两项未知，不展示无关款项 |
-| 关键体验、原因、候选取舍 | `priority` | 区分本人和同行者。优先回答一个最有根据的具体要求，缺排序证据就明确未知 |
-| 明确要求预测下一次同业 NPS 或推荐类别 | `attitude` | 估计独立核源，脚本基线另列。没有依据则弃答 |
+| 关键体验、原因、候选取舍 | `priority` | 区分本人和同行者。只有 `individual_memory` 可提出有依据的候选解释。其余档位不代选首要原因 |
+| 明确要求预测下一次同业 NPS 或推荐类别 | `attitude` | 只有 `individual_memory` 可以提出估计，另行核源。其余档位明确下次类别未知，脚本统计只描述历史 |
 
 由宿主按实际问题选范围，不从档案里猜任务。复合问题按需分别提问。除 `attitude` 外均把 `prediction` 限定为 null。若模型仍附送预测，预检记录并隔离该栏，禁止挪到正文。检查每条文字是否越界，词面检查不能代替语义核对。
 
@@ -48,7 +48,7 @@ python3 scripts/interview.py start --dir "$D" --buyer-id USER_ID --question '下
 1. 只读本次 `prompt.txt` 及 `answer.template.json`，将宿主生成的原始回答保存为 `answer.json`。使用模板的 `bundle_sha256` 和 `answer_mode`。不查看隐藏答案或其他用户资料，不把过去的模拟当作新证据。
 2. `individual_memory` 允许有限推断。`limited_attitude` 可概括历史并提出条件反应，`hypotheses` 留空，`prediction` 为 null。`facts_only` 只列事实与未知。`insufficient` 只说明未知。档位仅反映选中资料的深度。
 3. 使用 `decision-bound-v5`。以下为通用上限，按本题结构收窄。`facts` 选至多 4 个 F 字段或 T 统计编号。`summaries` 最多 1 条历史概括，只依据 text 或 score。`hypotheses` 最多 2 条有界解释，第一人称低置信模拟，避免通用原因清单。`reactions` 最多 2 条，注明“如果……可能……”。每条只写 `text/source_refs/confidence`，一条一个判断。来源字段须独立选齐，脚本提取完整原话。`unknowns` 单列缺口，不在合理判断里夹带“资料没写”等自由声明。参见[合成回答](examples/answer-decision-demo.json)。
-4. 每个关注点都要有该条实际用到的本人原话。只有标签或评分时只留待核实线索。标签次数不证明个人排序。明确要求、曾经遇到、已经解决、朋友经历应分清。新近的本人明确表述可改变候选重点，最近一次顺带提及不等于改变偏好。从原话中找能区分不同解释的具体场景和取舍。不要把一次提及说成特别重视，也不要从抱怨倒推问题解决后一定加分。心理和社会机制只作为可反证的解释，不编动机、身份或具体金额。
+4. 仅在本题允许提出关注点假设时执行这一步。每个关注点都要有该条实际用到的本人原话。只有标签或评分时只留待核实线索。标签次数不证明个人排序。明确要求、曾经遇到、已经解决、朋友经历应分清。新近的本人明确表述可改变候选重点，最近一次顺带提及不等于改变偏好。从原话中找能区分不同解释的具体场景和取舍。不要把一次提及说成特别重视，也不要从抱怨倒推问题解决后一定加分。心理和社会机制只作为可反证的解释，不编动机、身份或具体金额。
 5. 先看支持和相反的可见证据，生成前不读脚本对照。仅当态度题且档位允许时可给 `prediction`，含 `direction/reason/source_refs/confidence`，须有自己的同业 text 或 score。若仅依据最近同业调查延续，可自主选 `reason=latest_survey_persistence` 和低置信度，方向必须匹配，且只选齐该时点全部调查评分。最近时点分数冲突不适用。条件与反应用中文逗号分开，分别引本人有据的同向表述。反应涉及明确类别时还要选本条相应类别的同业评分。含估计合计最多 6 条判断。依据不足用 `prediction=null`，无需再选 `no_supported_estimate`。不补历史分。冲突时隔离估计并保留弃答。
 6. `complaint` 只允许两种缺口代码和至多一条本人历史自述。`facts`、假设和反应留空。缺少直接依据时写 `missing_complaint_compensation` 与 `missing_amount`。只有实际获赔有据、数额未知时单留后者。概括仅能选同一条 `text`。只知道投诉或尚未收款时，原样保留直接相关的无金额短句，不能截去反例。交付金额前要在完整原句核对本人、实际收款及用途。审核若要求 `payout_check`，按[示例](references/complaint-alpha21.md)填状态、原句摘录和原样金额。退款、申请、承诺、通知均不证明已获赔。核对失败时保留待审，不另行猜数。
 

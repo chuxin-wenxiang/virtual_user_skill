@@ -203,11 +203,11 @@ def audit_inputs(input_dir):
     return root, manifest, protocol, calls, prompts
 
 
-def request_index(prompts, *, policy=decision.POLICY):
+def request_index(prompts, *, policy=decision.POLICY, skill_version=None):
     result={}
     for path,item in prompts.items():
         payload=item['payload']
-        prompt,spec=decision.request(payload,policy=policy)
+        prompt,spec=decision.request(payload,policy=policy,skill_version=skill_version)
         result[path]={'prompt_sha256':text_digest(prompt),'schema_sha256':digest(spec),
                       'characters':len(prompt),'scope':decision.TASKS[payload['question_id']],
                       'capability':payload['user_context']['capability']['level']}
@@ -219,7 +219,7 @@ def request_for(run, call, prompts, prompt, spec):
     policy=run['model_config']['transport'].get('generation_policy')
     if policy in decision.POLICIES:
         name=call['prompt']
-        prompt,spec=decision.request(prompts[name]['payload'],policy=policy)
+        prompt,spec=decision.request(prompts[name]['payload'],policy=policy,skill_version=run.get('skill_version'))
         index=run['generation_requests'][name]
         require(index['prompt_sha256']==text_digest(prompt) and index['schema_sha256']==digest(spec),
                 'Frozen generation request differs')
@@ -311,7 +311,7 @@ def freeze(input_dir, config_file, review_file, output_dir):
         require(required==set(frozen) and all(frozen[n]==hashlib.sha256((Path(__file__).parent/n).read_bytes()).hexdigest() for n in required), "Decision run requires all 19 current execution sources frozen")
         require(config["transport"].get("source_review_protocol")=="decision-scope-v1", "Decision review must be explicitly frozen")
         require(config["transport"].get("generation_policy")==decision.POLICY, "Use the evidence-first preset for new runs")
-        outbound=request_index(prompts)
+        outbound=request_index(prompts,skill_version=au.VERSION)
         require(all(v['characters']<=config['transport']['max_input_characters'] for v in outbound.values()),
                 'A generation request exceeds the input guard')
     if config["seed_policy"] == "same_repeat_schedule":
@@ -357,7 +357,7 @@ def load_run(run_dir):
             policy=decision.version_policy(run.get('skill_version'))
             require(run.get('skill_version') in au.EVIDENCE_FIRST_VERSIONS and
                     transport.get('generation_policy')==policy and
-                    run.get('generation_requests')==request_index(prompts,policy=policy),
+                    run.get('generation_requests')==request_index(prompts,policy=policy,skill_version=run.get('skill_version')),
                     'Frozen task prompts or schemas changed')
     require(run.get('comparison_kind', vp.TAG_COMPARISON) == protocol.get('comparison_kind', vp.TAG_COMPARISON), 'Frozen comparison design changed')
     require(digest(manifest) == run.get("inputs_manifest_sha256") and calls == run.get("calls"), "Frozen inputs changed")

@@ -218,6 +218,9 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
                        by_path.get(tuple(a['path']),{}).get('support')!='lead_only'])
     section('仅供核实的线索',[lead_note(link)+cite(link['reviewed_refs']) for link in leads])
     if include_attitude:
+        restricted=(bundle['skill_version'] in au.DEPTH_GUIDANCE_VERSIONS
+                    and depth['level']!='individual_memory')
+        show_history = not restricted or depth['level']!='insufficient'
         info=pre['trace'].get('attitude_sources')
         estimates=[statement(a) for a in atoms if a['kind']=='attitude_estimate']
         if pre.get('estimate_conflict'):
@@ -229,7 +232,14 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
                 and (not context['estimate']['includes_origin'] or
                      not context['estimate']['cited_by_estimate']['later'])):
             title='偏离最近类别的估计 · 缺少起点或更晚的引用，仅供核对'
-        section(title,estimates or ['AI 未给出可交付的类别。'])
+        if restricted:
+            section('下次同业评分未知', [{
+                'insufficient':'没有可用记录，无法判断下次类别。',
+                'facts_only':'只有历史字段，无法判断下次类别。下方脚本只描述过去的调查。',
+                'limited_attitude':'可核对过去的评价和有依据的条件反应，无法判断下次类别。下方脚本只描述过去的调查。'
+            }[depth['level']]])
+        else:
+            section(title,estimates or ['AI 未给出可交付的类别。'])
         if 'forecast_basis' in pre['trace']:
             basis=pre['trace']['forecast_basis']
             if info:
@@ -241,9 +251,12 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
                 description=(f"可见同业评分共 {basis['score_timestamps']} 个时点，"
                              f"相邻有效时点间类别变化 {basis['visible_category_changes']} 次，"
                              f"评分冲突 {basis['conflicted_timestamps']} 个时点。")
-            lines+=['', comparison_note(basis),'',description]
+            if not restricted:
+                lines+=['', comparison_note(basis)]
+            if show_history:
+                lines+=['',description]
         values=[]
-        if 'attitude_sources' in pre['trace']:
+        if show_history and 'attitude_sources' in pre['trace']:
             notes=change_notes(pre['trace']['attitude_sources'],cite)
             selection=bundle['selection']
             if selection['visible_records_available']>len(evidence):
@@ -253,10 +266,12 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
             section('近期同业调查评分变化',notes)
             if context:
                 section('有没有更晚的本人表态',ic.time_notes(context))
-        for label, card in (('沿用最近一次',rendered['baseline']),('采用历史众数',rendered['history_mode'])):
-            values.append(label+'的估计为'+dp.DIRECTIONS.get(card['direction'],'未知')+'。'+cite(card['source_refs']))
-        section('脚本对照 · 不替代 AI 回答',values)
-        lines += ['','众数每个调查时点计一次，剔除同一时点不同分的记录。并列时取最近的类别。']
+        if show_history:
+            labels = ('所选最近一次有分调查的类别','所选调查的历史众数') if restricted else ('沿用最近一次的估计','采用历史众数的估计')
+            for label, card in zip(labels,(rendered['baseline'],rendered['history_mode'])):
+                values.append(label+'为'+dp.DIRECTIONS.get(card['direction'],'未知')+'。'+cite(card['source_refs']))
+            section('脚本对照 · 仅描述历史' if restricted else '脚本对照 · 不替代 AI 回答',values)
+            lines += ['','众数每个调查时点计一次，剔除同一时点不同分的记录。并列时取最近的类别。']
     # An explicit historical ranking can coexist with uncertainty about the current decision.
     phrasing={'no_clear_priority':'仅凭所选资料，无法确认本人这次会把什么放在第一位。',
               'source_scope_boundary':'所选来源不足以确认相关经历或结果。未确认不等于未发生。'}
@@ -275,7 +290,7 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
     subject=scope or ('attitude' if include_attitude else
                       'priority' if 'no_clear_priority' in wire['unknowns'] else 'experience')
     questions=[follow_up(subject,wire,depth['level'])]
-    if subject=='attitude' and include_attitude and info:
+    if subject=='attitude' and include_attitude and info and show_history:
         questions+=attitude_prompts(info,pre['trace']['forecast_basis'])
     section('建议向本人追问',questions)
     if links and subject=='priority':

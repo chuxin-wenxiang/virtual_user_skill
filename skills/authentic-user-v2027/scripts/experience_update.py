@@ -279,7 +279,7 @@ def run(action, dest, root, buyer_id, industry, split, cutoff):
         require(not previous.is_symlink() and previous.is_file(),"Missing or linked update file")
         stored=au.read_object(previous)
         # The first release used the same report schema and field semantics.
-        if stored.get("method")==METHOD and stored.get("skill")=="2027.0.0-alpha.24":
+        if stored.get("method")==METHOD and stored.get("skill") in ("2027.0.0-alpha.24","2027.0.0-alpha.25"):
             data["skill"]=stored["skill"]
     for name,body in (("update.json",au.canonical(data)+"\n"),("update.md",markdown(data))):
         path=dest/name
