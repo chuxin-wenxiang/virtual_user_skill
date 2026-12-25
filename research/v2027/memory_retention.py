@@ -169,3 +169,90 @@ def compare(data, keep, encode):
         output["exchange"] = _exchange(rows, vectors, peers, arm)
         result["arms"][arm] = output
     return result
+
+
+def _disjoint_sets(peers):
+    """All largest sets of non-overlapping edges for this small study.
+
+    The search is exponential. Count the solutions before enumerating any.
+    Never choose one by text, outcome or performance.
+    """
+    from functools import lru_cache
+
+    require(len(peers) <= 16, "Exact pairing audit supports at most 16 people with peers")
+    graph = {p: frozenset(others) for p, others in peers.items()}
+    require(all(p not in others and all(p in graph.get(q, ()) for q in others)
+                for p, others in graph.items()), "Expected reciprocal peer choices")
+
+    def branches(pool):
+        p = min(pool)
+        rest = pool - {p}
+        yield (), rest
+        for q in sorted(rest & graph[p]):
+            yield ((p, q),), rest - {q}
+
+    @lru_cache(None)
+    def optimum(pool):
+        if not pool:
+            return 0, 1
+        best = total = 0
+        for pair, rest in branches(pool):
+            width, count = optimum(rest)
+            width += len(pair)
+            if width > best:
+                best, total = width, 0
+            if width == best:
+                total += count
+        return best, total
+
+    def visit(pool):
+        if not pool:
+            yield ()
+            return
+        for pair, rest in branches(pool):
+            if len(pair) + optimum(rest)[0] == optimum(pool)[0]:
+                for tail in visit(rest):
+                    yield pair + tail
+
+    pool = frozenset(graph)
+    size, count = optimum(pool)
+    require(count <= 10000, "Too many optimal pairings for this exact audit")
+    return tuple(visit(pool)) if size else ()
+
+
+def disjoint(data, keep, encode):
+    """Post-seal sensitivity only. Each person belongs to at most one pair in a set."""
+    from statistics import median
+
+    require(isinstance(keep, (set, frozenset)) and keep and keep <= data.keys(),
+            "Unknown study subset")
+    mr.screen(data)
+    peers = _peers(data, keep)
+    matchings = _disjoint_sets(peers)
+    result = dict(eligible=len(keep), matched=len(peers), pairs_per_set=len(matchings[0]) if matchings else 0,
+                  sets=len(matchings), posthoc=True, semantic_grade=False, arms={})
+    if not matchings:
+        return result
+    rows, vectors = _encode({p: data[p] for p in sorted(peers)}, encode)
+    edges = sorted(set().union(*matchings))
+    for arm in ARMS:
+        # Because nobody repeats within a matching, weighting edge means by
+        # contributing people gives the same result as averaging by person.
+        scores = {(p, q): _comparison(rows, vectors, {p: [q], q: [p]}, arm, "both") for p, q in edges}
+        people, positions, skipped, diffs = [], [], [], []
+        for matching in matchings:
+            available = [scores[e] for e in matching if scores[e]["people"]]
+            n = sum(v["people"] for v in available)
+            people.append(n)
+            positions.append(sum(scores[e]["positions"] for e in matching))
+            skipped.append(sum(scores[e]["skipped"] for e in matching))
+            if n:
+                delta = sum(v["difference"] * v["people"] for v in available) / n
+                diffs.append(0.0 if abs(delta) <= 1e-12 else delta)
+        result["arms"][arm] = dict(
+            people_range=[min(people), max(people)], positions_range=[min(positions), max(positions)],
+            skipped_range=[min(skipped), max(skipped)], scored=len(diffs), missing=len(matchings) - len(diffs),
+            low=min(diffs, default=None), median=median(diffs) if diffs else None,
+            high=max(diffs, default=None), lower=sum(v < 0 for v in diffs),
+            tied=diffs.count(0.0), higher=sum(v > 0 for v in diffs))
+    return result

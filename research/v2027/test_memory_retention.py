@@ -158,3 +158,95 @@ class Retention(unittest.TestCase):
         data["left-id"]["answers"].pop(("Q2", "memory", 2))
         with self.assertRaises(ERR):
             mt.compare(data, {"right-id"}, encode)
+
+
+class DisjointSensitivity(unittest.TestCase):
+    def test_all_graphs_on_five_people_match_exhaustive_edge_search(self):
+        from itertools import combinations
+        nodes = tuple("abcde")
+        edges = list(combinations(nodes, 2))
+        for mask in range(1 << len(edges)):
+            visible = [edge for j, edge in enumerate(edges) if mask & (1 << j)]
+            graph = {p: [] for p in nodes}
+            for p, q in visible:
+                graph[p].append(q)
+                graph[q].append(p)
+            expected = []
+            for n in (2, 1):
+                expected = [t for t in combinations(visible, n)
+                            if len({p for edge in t for p in edge}) == 2*n]
+                if expected:
+                    break
+            found = mt._disjoint_sets(graph)
+            self.assertEqual(set(found), set(expected))
+            self.assertEqual(len(found), len(expected))
+
+    def test_keep_only_maximum_size_not_every_locally_finished_set(self):
+        graph = {"a": ["b"], "b": ["a", "c"], "c": ["b", "d"], "d": ["c"]}
+        self.assertEqual(mt._disjoint_sets(graph), ((("a", "b"), ("c", "d")),))
+        self.assertEqual(mt._disjoint_sets({}), ())
+
+    def test_no_selection_on_missing_or_changed_answers(self):
+        data = fixture()
+        data["third"] = deepcopy(data["right-id"])
+        first = mt.disjoint(data, set(data), encode)
+        self.assertEqual((first["sets"], first["matched"], first["pairs_per_set"]), (3, 3, 1))
+        self.assertEqual(first["arms"]["behavior"]["tied"], 3)
+        for p in ("right-id", "third"):
+            data[p]["later"] = "接车条件有变化"
+            for i in mt.REPEATS:
+                data[p]["answers"]["Q3", "behavior", i] = blank("missing")
+        original = deepcopy(data)
+        second = mt.disjoint(data, set(data), encode)
+        self.assertEqual(data, original)
+        self.assertEqual(second["sets"], 3)
+        a = second["arms"]["behavior"]
+        self.assertEqual((a["scored"], a["missing"], a["tied"]), (2, 1, 2))
+        self.assertEqual(a["people_range"], [0, 1])
+        self.assertEqual(a["positions_range"], [0, 3])
+        for sensitive in ("接车", "晚餐", "left-id", "right-id", "third"):
+            self.assertNotIn(sensitive, json.dumps(second, ensure_ascii=False))
+
+    def test_report_negative_and_positive_directions(self):
+        data = fixture()
+        for p, q in (("left-id", "right-id"), ("right-id", "left-id")):
+            for i in mt.REPEATS:
+                data[p]["answers"]["Q3", "behavior", i]["reason"] = data[q]["later"]
+        a = mt.disjoint(data, set(data), encode)["arms"]["behavior"]
+        self.assertEqual((a["median"], a["low"], a["high"], a["lower"]), (-1, -1, -1, 1))
+        data["left-id"]["later"], data["right-id"]["later"] = data["right-id"]["later"], data["left-id"]["later"]
+        b = mt.disjoint(data, set(data), encode)["arms"]["behavior"]
+        self.assertEqual((b["median"], b["higher"]), (1, 1))
+
+    def test_disjoint_pairs_weight_people_even_with_asymmetric_missingness(self):
+        data = fixture()
+        data["third"] = deepcopy(data["left-id"])
+        data["fourth"] = deepcopy(data["right-id"])
+        for p in ("third", "fourth"):
+            data[p]["history"]["tag_times"][0]["tag"] = "位置"
+        for i in mt.REPEATS:
+            data["left-id"]["answers"]["Q3", "behavior", i]["reason"] = "晚餐"
+            data["right-id"]["answers"]["Q3", "behavior", i] = blank("missing")
+        out = mt.disjoint(data, set(data), encode)
+        self.assertEqual((out["sets"], out["pairs_per_set"]), (1, 2))
+        self.assertAlmostEqual(out["arms"]["behavior"]["median"], -1/3)
+        self.assertEqual(out["arms"]["behavior"]["people_range"], [3, 3])
+        self.assertAlmostEqual(compare(data)["both"]["difference"], -1/3)
+
+    def test_empty_material_does_not_become_a_tie(self):
+        data = fixture()
+        out = mt.disjoint(data, set(data), lambda ss: {s: (0, 0) for s in ss})
+        a = out["arms"]["behavior"]
+        self.assertEqual((a["scored"], a["missing"], a["tied"]), (0, 1, 0))
+        self.assertEqual(a["skipped_range"], [6, 6])
+        self.assertIsNone(a["median"])
+        out = mt.disjoint(data, {"left-id"}, lambda ss: self.fail("No encoding"))
+        self.assertEqual((out["sets"], out["pairs_per_set"], out["arms"]), (0, 0, {}))
+
+    def test_reject_overlarge_asymmetric_and_invalid_inputs(self):
+        for graph in ({"a": ["b"]}, {"a": ["a"]}, dict.fromkeys(range(17), []),
+                      {p: [q for q in range(12) if p != q] for p in range(12)}):
+            with self.assertRaises(ERR):
+                mt._disjoint_sets(graph)
+        with self.assertRaises(ERR):
+            mt.disjoint(fixture(), {"stranger"}, encode)
