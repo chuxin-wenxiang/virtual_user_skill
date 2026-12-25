@@ -339,7 +339,8 @@ def run(action, dest, root, buyer_id, industry, split, cutoff):
         previous=dest/"update.json"
         require(not previous.is_symlink() and previous.is_file(),"Missing or linked update file")
         stored=au.read_object(previous)
-        if stored.get("method")==METHOD and stored.get("skill") in ("2027.0.0-alpha.24","2027.0.0-alpha.25","2027.0.0-alpha.26"):
+        if ((stored.get("method")==METHOD and stored.get("skill") in ("2027.0.0-alpha.24","2027.0.0-alpha.25","2027.0.0-alpha.26"))
+                or (stored.get("method")==NEUTRAL_METHOD and stored.get("skill")=="2027.0.0-alpha.27")):
             data=compare(archive,industry,split,cutoff,skill_version=stored["skill"])
     for name,body in (("update.json",au.canonical(data)+"\n"),("update.md",markdown(data))):
         path=dest/name

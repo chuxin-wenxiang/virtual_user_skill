@@ -246,6 +246,45 @@ def context_check(data):
     return "unsure"
 
 
+PERIOD_REVIEW = ("逐句核对较早条件和后来表态各自的原文。近期没再提、换了对象或只说办完，"
+                 "都不支持撤销旧条件。用同一次调查的文字解释该次分数后，不得再把它当成之后的新经历。"
+                 "声称最近几次调查怎样，须由该分句所引调查评分逐期支持，附分和标签不能补缺。")
+
+
+def period_guide(data, scope):
+    """Route to competing evidence periods without ranking people or inventing a change."""
+    require(scope in ("priority", "attitude"), "Unknown memory scope")
+    if not data or not data["episodes"]:
+        return "缺少同业原话。保留未知，不能用评分、标签或办理状态补出本人立场。"
+    lines = ["先分别核对旧条件和新陈述，再作答。先前说过的限制不会因后来没提就失效。"
+             "只引用确实支持本句的字段，不能为了覆盖两期强行拼接。"]
+    if data["partial"] or not data["surveys"]:
+        lines.append("调查或摘录不全，无法定位新增经历。")
+    else:
+        last = data["surveys"][-1]["date"]
+        for label, matches in (
+            ("早于末次调查", lambda d: d < last),
+            ("与末次调查同时", lambda d: d == last),
+            ("记录时间在末次调查之后", lambda d: d > last),
+        ):
+            refs = [e["ref"] for e in data["episodes"] if matches(e["date"])]
+            if refs:
+                lines.append(label+"　"+"、".join(refs))
+        lines.append("档案时间只用于排序。同刻原话不算后来的证据。须另查来源的独立时间和当时可见性。")
+    lines.append("用实际选中的调查评分支撑次数和最近时点。引用放在编号字段。超过引用上限时缩小概括范围。")
+    if scope == "priority":
+        lines.append("先定位最直接回答问题的那句本人原话，再写一个具体条件。不能把时间更近、反复出现"
+                     "或一句话容易解释，单独当成更重要的依据。两个条件各有支持且无法排序时说清各自情境。")
+        lines.append("核对换成同分同标签的另一个人后，哪一条具体限制就不再成立。"
+                     "没有可区分的细节时不替本人排序。")
+    else:
+        lines.append("分别核实过去的原话、之后实际发生的事、当时能见到的本人新说法。"
+                     "只有进度时先问后来怎么评价，只有新评分时先问原来的要求是否还适用。")
+        lines.append("沿用上次档位只是一种历史对照。缺少同一对象、相似情境下的本人新表态，"
+                     "不能据此断定态度延续或逆转。")
+    return "\n".join(lines)
+
+
 def guidance(data, scope, *, behavior, limited=False):
     """Citation locators and checks only. No scores, baseline answer or user strings in policy."""
     require(scope in ("priority", "attitude") and type(behavior) is bool and type(limited) is bool, "Unknown memory task")

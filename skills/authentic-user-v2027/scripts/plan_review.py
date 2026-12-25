@@ -113,7 +113,8 @@ def derive(evidence, wire, review, run, level=None, industry=None, *, scope=None
         if policy in ap.POLICIES:
             final,trace=ar.assess(evidence,wire,review,level,industry,
                                   payout=policy in ap.PAYOUT_POLICIES and scope=='complaint',
-                                  personal=policy==ap.POLICY)
+                                  personal=policy==ap.POLICY,
+                                  survey_scope=run.get('skill_version') in au.TIME_SOURCE_VERSIONS)
             return {'answer':ap.render(evidence,final,level,industry), **trace}
         errors=[];policy=[];decisions=[]
         final=ar.apply(evidence,wire,review,errors,policy,level,industry,decisions)

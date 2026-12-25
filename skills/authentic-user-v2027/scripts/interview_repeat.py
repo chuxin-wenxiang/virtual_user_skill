@@ -144,6 +144,61 @@ def relation(a,b):
     return 'same' if x==y else 'overlap' if x & y else 'disjoint'
 
 
+def clause_details(run):
+    """Map the first delivered hypothesis to literal evidence in its own clause only."""
+    from experience_update import fragments
+    import clause_review
+    bundle = run['evidence']
+    evidence = bundle['evidence']
+    book = sr.lookup(evidence)
+    banned = fragments(bundle['question'])
+    for row in evidence:
+        for tag in row.get('tags', []):
+            banned.update(fragments(tag))
+    first = run['answer.final']['wire_answer']['hypotheses'][0]
+    link = next(x for x in run['review-audit']['reviewed_sources'] if x['delivered_path']==['hypotheses',0])
+    parts = clause_review.clauses(first['text'])
+    hits = set()
+    available = set()
+    for text, clause in zip(parts,link['clauses'],strict=True):
+        if clause['role'] != 'topic_hypothesis':
+            continue
+        used = fragments(text)-banned
+        for ref in clause['source_refs']:
+            if book[ref].get('field') != 'text':
+                continue
+            available.add(ref)
+            hits.update((ref,gram) for gram in fragments(book[ref]['value']) & used)
+    return available, hits
+
+
+def detail_check(left, right):
+    a, x = clause_details(left)
+    b, y = clause_details(right)
+    common = a & b
+    if not a or not b:
+        state = 'insufficient'
+    elif x & y:
+        state = 'same_cited_fragment'
+    elif not common:
+        state = 'different_sources'
+    elif x and y:
+        state = 'separate_hits'
+    else:
+        state = 'no_bilateral_hit'
+    return dict(state=state, shared_refs=sorted(common), matched_refs=sorted({ref for ref,_ in x & y}),
+                both_have_hits=bool(x and y), semantic_consistency_certified=False)
+
+
+DETAILS = {
+    'insufficient': '至少一轮的推断分句缺少原话，无法对照具体措辞。',
+    'same_cited_fragment': '两轮在同一条原话上保留了相同的连续三字。仍需确认说话人、否定和适用场景。',
+    'different_sources': '两轮推断分句没有共同引用的原话。请先比较各自的选材。',
+    'separate_hits': '两轮都保留了原文字词，未在同一条引文上保留相同片段。请核对是不是换了考虑条件。',
+    'no_bilateral_hit': '有共同引用，但至少一轮没有匹配到原文片段。请回看意译和例外。',
+}
+
+
 def compare(left, right):
     """Equality is descriptive only. Identical files never establish replication."""
     require(it.equal(left['evidence'],right['evidence']) and it.equal(left['run'],right['run']),
@@ -156,6 +211,9 @@ def compare(left, right):
     quotes = relation(x,y)
     direction = ('unavailable' if not both else 'same' if x['direction']==y['direction'] else 'different')
     extra={}
+    if (scope=='priority' and left['run']['version'] in au.TIME_SOURCE_VERSIONS and first
+            and not (a['review_pending'] or b['review_pending'])):
+        extra['detail_check'] = detail_check(left, right)
     if scope=='complaint':
         extra['same_payout_excerpt']=a['payout']['excerpt']==b['payout']['excerpt'] if both else None
         extra['same_payout_state']=a['payout']['state']==b['payout']['state'] if both else None
@@ -254,6 +312,11 @@ def render(report, bundle):
         wording='逐字相同' if report['same_delivered_wording'] else '措辞有差别'
         refs='相同' if report['same_reviewed_fields'] else '不同'
         lines.append('- 两轮'+wording+'，审核用到的字段集合'+refs+'。')
+        if 'detail_check' in report:
+            detail = report['detail_check']
+            locators = mark(detail['matched_refs']) if detail['matched_refs'] else ''
+            lines.append('- '+DETAILS[detail['state']]+locators)
+            lines.append('- 只比各自推断分句和本句所引原话，排除问题及标签已有的连续三字。字面检查无法判定意思是否一致。')
     if scope=='attitude':
         result={'same':'两轮类别相同，正确性未知。','different':'两轮类别不同。','unavailable':'有一轮或两轮未给出类别，不能判定一致。'}
         lines.append('- '+result[report['attitude_direction']])

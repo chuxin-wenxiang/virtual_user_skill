@@ -1,7 +1,7 @@
 {
   "synthetic": true,
   "example_kind": "typed_protocol_example_not_model_evaluation",
-  "bundle_sha256": "6e0f1e8e7cf29c18a7529dd73632290b0105a6c51cd802bbd355069773e2aa59",
+  "bundle_sha256": "19935b8832a2084534f3fbf3be4df2765162b1125b70d9d2052331d8a71104bf",
   "answer_mode": "simulation",
   "wire_answer": {
     "protocol_version": 2,

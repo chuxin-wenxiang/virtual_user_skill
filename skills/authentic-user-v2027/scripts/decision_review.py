@@ -172,6 +172,89 @@ def _source_link(atom, checks, index):
             'clauses':clauses}
 
 
+_COUNT = r"(?:[1-9][0-9]?|[一二两三四五六七八九十])"
+_RECENT = re.compile(r"(?:最近|最新|最后|上|末|近)(?P<n>"+_COUNT+r")?次(?:同业)?"
+                     r"(?:(?:调查|打分|问卷)(?:评分|得分|分数)?|的?(?:评分|得分|分数)"
+                     r"|(?:的?记录(?:里|中)?|调查中|问卷中|的[\u4e00-\u9fff]{1,5}(?:与|和|及)|的)?"
+                     r"(?:均|都|各|全)?(?:为|是|给了?|打了?)?(?:高分|低分)(?!辨率|贝|钟)"
+                     r"|(?:均|都|各)?为(?=(?:10|[0-9])(?:分|[。，；、\s]|$)))")
+_TOTAL = re.compile(r"(?<![第0-9一二两三四五六七八九十])(?P<n>"+_COUNT+r")次(?:同业)?"
+                    r"(?:调查|问卷|评分|打分)(?:评分|得分|分数)?"
+                    r"(?=(?:均|都|全|共|分别)?(?:为|是|给了?|打了?)?(?:高分|低分|满分|10|[0-9])(?:分|[。！？、，；\s]|$))")
+_VALUE = re.compile(r"^(?:均|都|全)?(?:为|给了?|是|打了?)?(?P<score>10|[0-9])分?(?:[。！？、，；\s]|$)")
+_INDEX = re.compile(r"(?<![A-Za-z0-9_])[FTSV][0-9]{3,}(?![A-Za-z0-9_])")
+
+
+def survey_gaps(text, refs, timeline, *, research=False):
+    """Narrow literal checks on explicit score spans and references, never a semantic verdict.
+
+    timeline lists (all score locators, distinct scores) for each survey time, in order.
+    The short research question used S/V/T instead of the interview's F/T.
+    """
+    gaps = set()
+    cited = set(refs)
+    if re.search(r"如果|假如|假设|将来|若|并非|无法确认|不能说|未必|不确定|[？?]|[“”「」]", text):
+        return gaps
+    for m in _INDEX.finditer(text):
+        if re.search(r"(?:航班|房号|登机口|车次|机型|型号|柜台|座位|房间)\s*$", text[:m.start()]):
+            continue
+        ref = m.group()
+        if ref[0] in ("SVT" if research else "FT") and ref not in cited:
+            gaps.add("uncited_locator")
+    selected = [(keys, scores) for keys, scores in timeline if cited.intersection(keys)]
+    for pattern, recent in ((_RECENT, True), (_TOTAL, False)):
+        for m in pattern.finditer(text):
+            if recent and m[0].endswith(("调查", "问卷")) and not re.match(
+                    r"(?:均|都|全|共|分别)?(?:为|给|是|打|有)?(?:了|出)?(?:高分|满分|低分|[0-9]|推荐|观望|不推荐|的?(?:评分|得分|分数))", text[m.end():]):
+                continue  # e.g. "上次调查提到过退改" makes no numerical claim.
+            if not recent and text[:m.start()].endswith(("反馈附的", "反馈所附的", "反馈的附带",
+                                                       "最近", "最新", "最后", "近", "上", "末")):
+                continue
+            raw = m["n"] or "1"
+            n = int(raw) if raw.isascii() else "零一二三四五六七八九十".index(raw.replace("两","二"))
+            if recent:
+                periods = timeline[-n:]
+                if len(periods) < n or any(not keys or not set(keys) <= cited for keys,_ in periods):
+                    gaps.add("missing_latest_scores")
+                    continue
+            elif len(selected) < n:
+                gaps.add("too_few_score_times")
+                continue
+            elif len(selected) == n:
+                periods = selected
+            else:
+                # Without explicit dates, one cannot choose which n scores were meant.
+                continue
+            if any(len(values) != 1 or None in values or not set(keys) <= cited for keys,values in periods):
+                gaps.add("incomplete_score_time")
+            point = _VALUE.match(text[m.end():])
+            if point and any(set(values) != {int(point["score"])} for _,values in periods):
+                gaps.add("stated_score_differs")
+    return gaps
+
+
+def _survey_scope(evidence, industry, link, atom):
+    target = baseline.target_industry(evidence, industry)
+    if target is None:
+        return
+    book = sr.lookup(evidence)
+    lookup = {v["evidence_id"]:k for k,v in book.items() if v.get("field")=="score"}
+    times = {}
+    for row in evidence:
+        if row["kind"] != "survey" or row.get("industry") != target:
+            continue
+        refs, values = times.setdefault(au.date_value(row["date"]), (set(), set()))
+        if row["id"] in lookup:
+            refs.add(lookup[row["id"]])
+        values.add(row.get("score"))
+    timeline = [times[t] for t in sorted(times)]
+    for text, clause in zip(prior.clauses(atom["text"]), link["clauses"], strict=True):
+        if clause["role"] == "historical_claim":
+            gaps = survey_gaps(text, clause["source_refs"], timeline)
+            p.require(not gaps, "Check the cited survey scope in clause " + str(clause["clause_index"])
+                      + " (" + ", ".join(sorted(gaps)) + ")")
+
+
 def _check_subset(evidence, checked, link, level, industry, atom):
     """A metadata-only citation must not inherit the eligibility of discarded fields."""
     group, *position = link['checked_path']
@@ -414,7 +497,7 @@ def verify_payout(checked,check,book):
 
 
 def assess(evidence, checked, review, level, industry, *, citations=True, evidence_first=True, payout=False,
-           personal=False):
+           personal=False, survey_scope=False):
     """Derive actual citations with the same rules in host interviews and frozen trials."""
     errors, policy, decisions = [], [], []
     check=None
@@ -443,6 +526,8 @@ def assess(evidence, checked, review, level, industry, *, citations=True, eviden
             link = _source_link(atom, items[i], i)
             try:
                 _check_subset(evidence, checked, link, level, industry, atom)
+                if survey_scope and not payout:
+                    _survey_scope(evidence, industry, link, atom)
                 if payout:
                     audit['reviewed_payout']=verify_payout(checked,check,sr.lookup(evidence))
             except p.ProtocolError as exc:
@@ -564,7 +649,8 @@ def main():
                                      generation=p.version_policy(bundle['skill_version']))
             elif current:
                 p.require(args.review, 'Review is required')
-                final,log=assess(evidence,wire,au.read_object(args.review),level,industry,personal=personal)
+                final,log=assess(evidence,wire,au.read_object(args.review),level,industry,personal=personal,
+                                 survey_scope=bundle['skill_version'] in au.TIME_SOURCE_VERSIONS)
                 errors=log['review_contract_errors']
             else:
                 p.require(args.review, 'Review is required')

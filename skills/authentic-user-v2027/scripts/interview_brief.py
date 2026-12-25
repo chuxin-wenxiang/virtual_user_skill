@@ -156,6 +156,9 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
                      limited_attitude='资料有限，只核对本人对这件事的自述。')
     when = ('仅使用北京时间 '+plain(au.date_value(bundle['cutoff_exclusive']).isoformat(sep=' ').removesuffix('+08:00'))+' 之前的资料。') if bundle.get('cutoff_exclusive') else ''
     lines += ['', when+'选中 '+str(depth['survey_records'])+' 条调查记录和 '+str(depth['verbatim_records'])+' 条有效原话。'+limit[depth['level']]]
+    if bundle['skill_version'] in au.TIME_SOURCE_VERSIONS and (
+            bundle.get('industry_filter')=='rental' or any(r['industry']=='rental' for r in evidence)):
+        lines += ['', '租车文字只按已核对的问卷原字段纳入。旧档案可能混有交易评价，未纳入不代表本人没说过。']
     if bundle['skill_version'] in fp.WINDOW_VERSIONS:
         available=bundle['selection']['visible_records_available']
         if available>len(evidence):
@@ -356,6 +359,18 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
         if gaps:
             audit.append('请核对本人、实际收款、原句和金额。核对前不展示该项' if scope=='complaint' else
                          '其中 '+str(gaps)+' 条待复核判断的实际引用未满足字段要求')
+            if bundle['skill_version'] in au.TIME_SOURCE_VERSIONS and scope != 'complaint':
+                messages = {
+                    "uncited_locator": "核对正文点名但本句没有引用的编号",
+                    "missing_latest_scores": "核对所称最近几次调查的逐期评分引用",
+                    "too_few_score_times": "核对概括次数和独立评分时点数",
+                    "incomplete_score_time": "核对同刻缺分、冲突或未引全的调查",
+                    "stated_score_differs": "核对正文分值与原始调查分值",
+                }
+                for code, hint in messages.items():
+                    if any(e.get("stage") == "reviewed_refs" and code in e.get("error","")
+                           for e in pre['trace']['review_contract_errors']):
+                        audit.append(hint)
     lines.extend(['','---','', '审核记录　'+'，'.join(audit)+'。以上处理数量不能证明判断正确。'])
     if counts['review_pending']:
         lines.extend(['','**审核尚未完成，待复核部分已隔离。**'])

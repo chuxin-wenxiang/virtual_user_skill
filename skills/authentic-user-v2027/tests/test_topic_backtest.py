@@ -12,7 +12,7 @@ def quote(text, when='2024-01-01', industry='rental'):
 
 
 def records(quotes, surveys=()):
-    return au.records_from({'L2_attitude':{'verbatims':quotes,'nps_history':list(surveys)}})
+    return au.records_from({'synthetic': True, 'L2_attitude':{'verbatims':quotes,'nps_history':list(surveys)}})
 
 
 class TopicTests(unittest.TestCase):

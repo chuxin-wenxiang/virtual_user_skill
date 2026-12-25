@@ -5,9 +5,14 @@ import authentic_user as au
 NAME = 'question_recent_context_v1'
 LEGACY = 'question_token_overlap_then_recency'
 POLICIES = (NAME, LEGACY)
+PAIRED = 'same_industry_periods_v1'
 
 
-def select(records, question, max_records, max_chars):
+def select(records, question, max_records, max_chars, *, paired=False):
+    if paired:
+        # Hold the original selection as a fallback. A new quote cannot cost
+        # the last two visible score points or either mandatory recent record.
+        baseline = select(records, question, max_records, max_chars)
     query = au.tokens(question)
     def rank(row):
         text = row.get('text', '')+' '.join(row.get('tags', []))+row['industry_cn']
@@ -52,7 +57,31 @@ def select(records, question, max_records, max_chars):
         quotes = [r for r in ordered if r['industry'] == industry and r['kind'] == 'verbatim']
         if quotes:
             # One most recent text record is context, not a linked event or a complete-day claim.
-            add([max(quotes, key=lambda r: (au.date_value(r['date']), rank(r)))])
+            newest = max(quotes, key=lambda r: (au.date_value(r['date']), rank(r)))
+            included = add([newest])
+            if paired and included:
+                import claim_protocol as cp
+                import unicodedata
+
+                def literal(r):
+                    return ''.join(unicodedata.normalize('NFKC', r['text']).casefold().split())
+
+                before = au.date_value(newest['date'])
+                current = {literal(r) for r in quotes if au.date_value(r['date']) == before}
+                older = [r for r in quotes if au.date_value(r['date']) < before
+                         and cp.meaningful(r['text']) and literal(r) not in current]
+                prior = {r['source_record_sha256'] for r in baseline[0]}
+                if not cp.meaningful(newest['text']) or not older or any(
+                        r['source_record_sha256'] in prior for r in older):
+                    return baseline
+                # Never exchange an already selected recent score for an older phrase.
+                times = sorted({au.date_value(r['date']) for r in surveys if r['score'] is not None})
+                for t in times[-2:]:
+                    unit_rows = groups[industry, t]
+                    if any(r['source_record_sha256'] in prior for r in unit_rows) and not add(unit_rows):
+                        return baseline
+                if not any(add([r]) for r in older):
+                    return baseline
     for row in ordered:
         if row['source_record_sha256'] not in blocked:
             add(unit(row))

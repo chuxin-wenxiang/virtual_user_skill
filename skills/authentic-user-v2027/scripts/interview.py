@@ -100,6 +100,8 @@ def candidate(bundle,scope,original):
         if bundle['skill_version'] in au.MEMORY_VERSIONS:
             import personal_memory as memory
             policy += '\n' + memory.REVIEW
+            if bundle['skill_version'] in au.TIME_SOURCE_VERSIONS:
+                policy += '\n' + memory.PERIOD_REVIEW
     prompt=(policy+'\n审核结构\n'+json.dumps(dr.bound_schema(task) if current else dr.schema(),ensure_ascii=False)
             +'\n审核任务\n'+json.dumps(task,ensure_ascii=False))
     if current:
@@ -185,9 +187,12 @@ def main(argv=None):
                        'Synthetic example output differs')
             result.update(synthetic=True,model_called_by_script=False)
         elif cmd.action=='start':
+            import record_selection as rs
+            scope = cmd.scope or default_scope(cmd.question)
+            policy = rs.PAIRED if scope in ('priority', 'attitude') else rs.NAME
             bundle=au.prepare(au.resolve_root(cmd.profiles_dir),cmd.buyer_id,cmd.question,
-                              cutoff=cmd.cutoff,industry=cmd.industry)
-            result=start(cmd.dir,bundle,cmd.scope or default_scope(cmd.question))
+                              cutoff=cmd.cutoff,industry=cmd.industry,selection_policy=policy)
+            result=start(cmd.dir,bundle,scope)
         else:
             result=step(cmd.dir,cmd.action)
         print(json.dumps(result,ensure_ascii=False))

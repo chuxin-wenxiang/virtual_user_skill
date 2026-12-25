@@ -1,6 +1,8 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.27` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.28` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+
+**[alpha.28 调查后的独立记录](references/independent-alpha28.md)**　把实际动作、本人说话的时间和这条记录当时是否可见分开核实。真实租车档案先核对文字来源。个人访谈保留两期条件，同题复问另查是否沿用了引文里的相同细节。见[核对表样例](examples/independent-demo.md)和[24 人来源复核](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.28/research/v2027/results-memory.md#来源复核与三轮稳定性)。本版只做离线验证。
 
 **[alpha.27 追问示例](references/memory-alpha25.md#如何核实处理进度和本人取舍)**　遇到“退款到账了，我没改主意”，先询问哪笔款项、进展到哪一步，再核对原先考虑是否仍适用。转述和假设先核实来源。旧快照可验证并推进到新目录。此次只做离线验证。
 
@@ -41,13 +43,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.27) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.28) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.27.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.28.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.27.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.28.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
@@ -66,6 +68,15 @@ cat outputs/first-demo/interview.md
 ```bash
 python3 scripts/replay_updates.py --dir outputs/changes
 cat outputs/changes/change-demo.md
+```
+
+## 末次调查后发生了什么
+
+用[合成资料](examples/independent-demo.json)试跑。先查事件，再核对本人来信和评价的实际时刻。只有个人表态或只有办理进度时，各自保留证据范围。外部补充材料由研究员在本地核实，后来的消息不会自动进入模型输入。
+
+```bash
+python3 scripts/independent_history.py demo --dir outputs/independent-demo
+cat outputs/independent-demo/timeline.md
 ```
 
 ## 看同一个人前后提过什么

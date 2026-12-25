@@ -151,6 +151,35 @@ class SameInput(unittest.TestCase):
         self.assertFalse(result['same_delivered_wording'])
         self.assertEqual(result['delivered_quote_relation'],'same')
         self.assertIn('否定、条件和取舍',body)
+        self.assertEqual(result['detail_check']['state'],'same_cited_fragment')
+        self.assertEqual(result['detail_check']['matched_refs'], ['F016'])
+
+    def test_same_source_can_support_different_literal_details(self):
+        self.a['wire_answer']['hypotheses'][0]['text']='我可能会留意限制是否提前写明白。'
+        self.run_job(self.first)
+        self.a['wire_answer']['hypotheses'][0]['text']='我可能会要求能看清退改规则。'
+        self.run_job(self.second)
+        _,r,body = self.result()
+        self.assertEqual(r['detail_check']['state'],'separate_hits')
+        self.assertFalse(r['detail_check']['semantic_consistency_certified'])
+        self.assertTrue(r['detail_check']['both_have_hits'])
+        self.assertIn('是不是换了考虑条件',body)
+
+    def test_detail_comparison_excludes_question_tags_and_unrelated_clauses(self):
+        self.run_job(self.first)
+        run=ir.verified(self.first)
+        run['evidence']['question']='能否提前看清退改条件？'
+        _,hits=ir.clause_details(run)
+        self.assertFalse(hits)
+        run['evidence']['question']='你考虑什么？'
+        link=run['review-audit']['reviewed_sources'][0]
+        link['clauses'][0]['source_refs']=['F004']
+        run['answer.final']['wire_answer']['hypotheses'][0]['text']='是否提前写明白。'
+        self.assertFalse(ir.clause_details(run)[1])
+        link['clauses'][0]['source_refs']=['F016']
+        self.assertTrue(ir.clause_details(run)[1])
+        link['clauses'][0]['role']='historical_claim'
+        self.assertEqual(ir.clause_details(run),(set(),set()))
 
     def test_only_audit_changed_is_not_a_second_generation(self):
         self.run_job(self.first)

@@ -14,6 +14,10 @@
 
 [操作与复核方法](validation-alpha16.md) · [示例报告](../examples/interview-demo.md) · [已完成的八人试验](pilot-20261031-decision.md)
 
+## 后续复核
+
+[alpha.28 的 24 人复核](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.28/research/v2027/results-memory.md#来源复核与三轮稳定性)另查了来源、缺漏和三轮解释的稳定性。改变提示后近期细节更常出现，尚未证明能识别态度变化。独立时点需按[新指南](independent-alpha28.md)核实。
+
 ## 如何读这些数
 
 - 本页记录 12 月 15 日发布时的历史分析。**12 月 16 日新增的[独立 8 人试验](pilot-20261216.md)已完成生成与机器审核。**下面分别是本地历史信息测试、旧模型回执复盘、纯合成的模型对照。不要把它们合成一个准确率。

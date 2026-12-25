@@ -102,8 +102,10 @@ class CitationWarnings(unittest.TestCase):
                 self.assertFalse(ic.scope_flags(text,stamps,6))
         self.assertEqual(ic.scope_flags("推荐占多数且观望过半",stamps,3), ["no_majority_in_citations"])
 
-    def test_per_clause_no_borrowing_or_regrading(self):
+    def test_alpha27_per_clause_no_borrowing_or_regrading(self):
         b = demo()
+        b["skill_version"] = "2027.0.0-alpha.27"
+        b["bundle_sha256"] = au.bundle_digest(b)
         a, c, r = materials(b, "三次调查均为高分。另有记录。", ["F002", "F008", "F014"])
         r["items"][0]["clauses"][1]["source_refs"] = ["F014"]
         original = deepcopy((a,c,r))
@@ -116,8 +118,29 @@ class CitationWarnings(unittest.TestCase):
         self.assertEqual(out["answer.final.json"]["wire_answer"], a["wire_answer"])
         self.assertEqual(original, (a,c,r))
 
+    def test_new_review_returns_only_the_incomplete_claim_and_retains_the_audit(self):
+        b = demo()
+        a, c, r = materials(b, "三次调查均为高分。另有记录。", ["F002", "F008", "F014"])
+        r["items"][0]["clauses"][1]["source_refs"] = ["F014"]
+        original = deepcopy((a,c,r))
+        out = it.delivered(b, "attitude", a, c, r)
+        self.assertEqual(original, (a,c,r))
+        audit = out["review-audit.json"]
+        self.assertEqual(audit["review_decision_counts"]["review_pending"], 1)
+        self.assertEqual(audit["review_decision_counts"]["semantic_withdrawal"], 0)
+        self.assertTrue(audit["component_decisions"][0]["semantic_supported"])
+        self.assertNotIn("三次调查均为高分",out["interview.md"])
+        self.assertIn("核对概括次数和独立评分时点数",out["interview.md"])
+        self.assertIsNone(out["answer.final.json"]["wire_answer"]["prediction"])
+        self.assertFalse(audit["reviewed_sources"])
+
     def test_verbatim_score_is_not_a_survey_score(self):
         out = rendered(demo(), "两次调查为9分。", ["F014","F017"])
+        self.assertEqual(out["review-audit.json"]["review_decision_counts"]["review_pending"],1)
+        b = demo()
+        b["skill_version"] = "2027.0.0-alpha.27"
+        b["bundle_sha256"] = au.bundle_digest(b)
+        out = rendered(b, "两次调查为9分。", ["F014","F017"])
         notes = out["review-audit.json"]["interview_context"]["components"][0]["warnings"]
         self.assertEqual(notes[0]["cited_survey_times"], 1)
 

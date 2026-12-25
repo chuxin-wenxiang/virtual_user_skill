@@ -15,7 +15,7 @@ class RecordSelectionTests(unittest.TestCase):
         survey = [{'date': '2025-01-01', 'industry': 'rental', 'score': 8, 'tags': []},
                   {'date': '2025-03-01', 'industry': 'rental', 'score': 0, 'tags': ['服务']}]
         if conflict: survey.append({'date': '2025-03-01', 'industry': 'rental', 'score': 9, 'tags': ['车辆']})
-        archive = {'L2_attitude': {'nps_history': survey, 'verbatims': [
+        archive = {'synthetic': True, 'L2_attitude': {'nps_history': survey, 'verbatims': [
             {'date': '2025-01-02', 'industry': 'rental', 'score': 8, 'text': '价格透明，但其他费用不清楚。'},
             {'date': '2025-01-03', 'industry': 'rental', 'score': 8, 'text': '价格透明，预订过程直接。'},
             {'date': '2025-04-01', 'industry': 'rental', 'score': 1, 'text': '接待有待改进。'}]}}

@@ -104,7 +104,9 @@ def check_decision_prompt(header, text, payload, protocol):
         kind = row['kind']
         location = 'L1_facts' if row.get('source_field') == 'L1_facts.nps_history' else 'L2_attitude'
         field = 'verbatims' if kind == 'verbatim' else 'nps_history'
-        records = au.records_from({location: {field:[row]}})
+        # Validate an already projected field, not a raw profile. Requiring
+        # private provenance here would put private source keys in prompts.
+        records = au._project({location: {field:[row]}}, None, None, normalized=True)
         require(len(records) == 1, 'Invalid decision evidence record')
         rebuilt.append(dict(records[0], id=f'E{index:03d}'))
     require(au.canonical(evidence) == au.canonical(rebuilt)

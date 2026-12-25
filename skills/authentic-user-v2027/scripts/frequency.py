@@ -159,6 +159,8 @@ def markdown(report):
     lines = ['# '+au.INDUSTRIES[s['industry']]+' · 个人历史频次', '',
              f'按北京时间，{start}仅统计 {end} 之前本地档案中符合条件的记录。', '',
              '只计入日期可解析的记录。时点数不能代表独立订单、实际事件数或个人偏好。', '']
+    if s['industry'] == 'rental' and report['skill_version'] in au.TIME_SOURCE_VERSIONS:
+        lines += ['真实租车档案仅计入来源和时刻可核对的问卷原话。未收录的评价不能按零次经历解释。', '']
     lines += render_panel(report['survey_tags'],True)
     if report['literal_mentions'] is not None:
         lines += render_panel(report['literal_mentions'],False)
@@ -208,7 +210,7 @@ def run(action, directory, profiles, buyer_id, industry, cutoff, since=None, ter
         require(counts.is_file() and not counts.is_symlink(), 'Missing or linked counts')
         # These releases use the same counting algorithm and byte layout. Recompute everything.
         old_version = au.read_object(counts).get('skill_version')
-        if old_version in ('2027.0.0-alpha.17','2027.0.0-alpha.18','2027.0.0-alpha.19','2027.0.0-alpha.20','2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25','2027.0.0-alpha.26'):
+        if old_version in ('2027.0.0-alpha.17','2027.0.0-alpha.18','2027.0.0-alpha.19','2027.0.0-alpha.20','2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25','2027.0.0-alpha.26','2027.0.0-alpha.27'):
             report['skill_version'] = old_version
     artifact = files(report, ledger)
     binding=dest/'subject-check.json'

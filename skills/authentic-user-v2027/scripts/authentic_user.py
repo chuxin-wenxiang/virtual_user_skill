@@ -14,16 +14,17 @@ from pathlib import Path
 import re
 import sys
 
-VERSION = "2027.0.0-alpha.27"
-NEUTRAL_PROBE_VERSIONS = {VERSION}
-DEPTH_GUIDANCE_VERSIONS = {"2027.0.0-alpha.26", VERSION}
-MEMORY_VERSIONS = {"2027.0.0-alpha.25", "2027.0.0-alpha.26", VERSION}
-UPDATE_VERSIONS = {"2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", VERSION}
-REPORT_CONTEXT_VERSIONS = {"2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", VERSION}
-EVIDENCE_FIRST_VERSIONS = {"2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", VERSION}
-SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", VERSION}
-DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", VERSION}
-CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", VERSION}
+VERSION = "2027.0.0-alpha.28"
+TIME_SOURCE_VERSIONS = {VERSION}
+NEUTRAL_PROBE_VERSIONS = {"2027.0.0-alpha.27", VERSION}
+DEPTH_GUIDANCE_VERSIONS = {"2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
+MEMORY_VERSIONS = {"2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
+UPDATE_VERSIONS = {"2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
+REPORT_CONTEXT_VERSIONS = {"2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
+EVIDENCE_FIRST_VERSIONS = {"2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
+SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
+DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
+CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
 LOCAL_TZ = timezone(timedelta(hours=8))
 INDUSTRIES = {
     "airplane": "国内机票", "domestic_hotel": "国内酒店",
@@ -114,8 +115,52 @@ def load_archive(root, buyer_id):
     raise InputError("User not found in core or extended archives; no substitute user was generated")
 
 
+def precise_stamp(value):
+    """Offset-aware original source times only. Never silently supply a zone or a time."""
+    if (not isinstance(value, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d"
+            r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:0\d|1[0-3]):[0-5]\d|[+-]14:00)", value)
+            or value.endswith("-00:00")):
+        raise InputError("Use an exact, zoned source timestamp with seconds")
+    try:
+        return date_value(value)
+    except (ValueError, OverflowError) as exc:
+        raise InputError("Invalid source time") from exc
+
+
+def survey_origin(item, cutoff):
+    """Check the field and clock declarations. Upstream still has to audit the actual source."""
+    origin = item.get("origin")
+    if (not isinstance(origin, dict) or
+            set(origin) != {"channel", "field", "record_key", "role", "submitted_at", "available_at"} or
+            origin["channel"] != "survey" or origin["field"] != "direct_feedback" or
+            origin["role"] != "self" or not isinstance(origin["record_key"], str) or
+            not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", origin["record_key"])):
+        return False
+    try:
+        said = precise_stamp(origin["submitted_at"])
+        available = precise_stamp(origin["available_at"])
+        # A retrospective link with a delay needs two clocks. Keep it in
+        # the independent evidence report, never backdate it in a single-clock view.
+        return said == precise_stamp(item["date"]) == available and (
+            cutoff is None or available < cutoff)
+    except (InputError, KeyError):
+        return False
+
+
 def records_from(archive, cutoff=None, industry=None):
     """Only dated source records enter the model context. No full-history derivatives."""
+    return _project(archive, cutoff, industry, normalized=False)
+
+
+def _project(archive, cutoff, industry, *, normalized):
+    """The normalized path is only for structural checks on already exported fields."""
+    if archive.get("version") == "independent-history-v1":
+        end = precise_stamp(archive.get("visibility_end_exclusive"))
+        domain = archive.get("bound_industry")
+        if cutoff is None or cutoff > end or domain not in INDUSTRIES or industry not in (None, domain):
+            raise InputError("Use this survey view only within its audited time and industry")
+        industry = domain
     records = []
     seen = set()
     l2 = archive.get("L2_attitude", {})
@@ -125,6 +170,8 @@ def records_from(archive, cutoff=None, industry=None):
     # Some external exports place raw history in L1. Prefer the native L2 location.
     location = "L2_attitude" if "nps_history" in l2 else "L1_facts"
     history = (l2 if location == "L2_attitude" else l1).get("nps_history", [])
+    origins = {}
+    survey_keys = set()
     for kind, field, items in (("survey", f"{location}.nps_history", history),
                                ("verbatim", "L2_attitude.verbatims", l2.get("verbatims", []))):
         if not isinstance(items, list):
@@ -141,6 +188,13 @@ def records_from(archive, cutoff=None, industry=None):
             ind = item.get("industry")
             if not isinstance(ind, str) or ind not in INDUSTRIES or (industry and ind != industry):
                 continue
+            # Legacy rental profiles could copy a trade review onto a survey clock.
+            # Only the direct field with its own provenance can restore a marked row.
+            needs_origin = not normalized and (
+                archive.get("version") == "independent-history-v1" or
+                (ind == "rental" and archive.get("synthetic") is not True))
+            if kind == "verbatim" and (needs_origin or "origin" in item) and not survey_origin(item, cutoff):
+                continue
             score = score_value(item.get("score"))
             tags = item.get("tags", [])
             tags = [tag for tag in tags if isinstance(tag, str) and tag.strip()] if isinstance(tags, list) else []
@@ -156,6 +210,14 @@ def records_from(archive, cutoff=None, industry=None):
             else:
                 record["tags"] = tags
             fingerprint = canonical(record)
+            if kind == "survey":
+                survey_keys.add((ind, when, score))
+            elif "origin" in item:
+                if score is None or (ind, when, score) not in survey_keys:
+                    continue
+                key = item["origin"]["record_key"]
+                if origins.setdefault(key, fingerprint) != fingerprint:
+                    raise InputError("Conflicting survey source key")
             if fingerprint in seen:
                 continue
             seen.add(fingerprint)
@@ -238,7 +300,7 @@ def bundle_digest(bundle):
 def prepare(root, buyer_id, question, cutoff=None, industry=None, max_records=24, max_chars=40000,
             selection_policy='question_recent_context_v1'):
     import record_selection as rs
-    if selection_policy not in rs.POLICIES:
+    if selection_policy not in (*rs.POLICIES, rs.PAIRED):
         raise InputError('Unsupported record selection policy')
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
         raise InputError("Question must contain 1–4000 characters")
@@ -252,8 +314,9 @@ def prepare(root, buyer_id, question, cutoff=None, industry=None, max_records=24
     boundary = date_value(cutoff) if cutoff else None
     archive, tier = load_archive(root, buyer_id)
     records = records_from(archive, boundary, industry)
-    if selection_policy == rs.NAME:
-        evidence, selection_audit = rs.select(records, question, max_records, max_chars)
+    if selection_policy in (rs.NAME, rs.PAIRED):
+        evidence, selection_audit = rs.select(records, question, max_records, max_chars,
+                                              paired=selection_policy == rs.PAIRED)
     else:
         evidence, selection_audit = select_records(records, question, max_records, max_chars), None
     capability, summary = summarize(evidence, resolve_score_ties=True)
@@ -274,6 +337,9 @@ def prepare(root, buyer_id, question, cutoff=None, industry=None, max_records=24
         ],
         "evidence": evidence,
     }
+    if archive.get("synthetic") is not True and any(r["industry"] == "rental" for r in records):
+        result["boundaries"].append(
+            "Rental quotes require a direct survey field and matching source time. Unverified text is excluded.")
     if selection_audit is not None:
         result['selection']['context_audit'] = selection_audit
     import source_registry as sr
@@ -357,20 +423,21 @@ def validate_bundle(bundle):
             raise InputError("Evidence violates industry filter")
     if evidence != sorted(evidence, key=lambda row: (date_value(row["date"]), row["kind"], row["source_record_sha256"])):
         raise InputError("Evidence must be ordered chronologically")
-    capability, summary = summarize(evidence, bundle["skill_version"] in ("2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", VERSION), resolve_score_ties=bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS)
+    capability, summary = summarize(evidence, bundle["skill_version"] in ("2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION), resolve_score_ties=bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS)
     if capability != bundle["capability"] or summary != bundle.get("derived_summary"):
         raise InputError("Derived fields do not match selected evidence")
     if bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS:
         import record_selection as rs
         selection = bundle.get('selection', {})
-        if not isinstance(selection, dict) or selection.get('method') not in rs.POLICIES:
+        allowed = (*rs.POLICIES, rs.PAIRED) if bundle['skill_version'] in TIME_SOURCE_VERSIONS else rs.POLICIES
+        if not isinstance(selection, dict) or selection.get('method') not in allowed:
             raise InputError('Invalid selection policy')
         limits = selection.get('max_records'), selection.get('max_evidence_chars')
         cost = sum(len(canonical({k: v for k, v in row.items() if k != 'id'})) for row in evidence)
         if not (type(limits[0]) is int and 1 <= limits[0] <= 100 and type(limits[1]) is int and 500 <= limits[1] <= 200000 and
                 len(evidence) <= limits[0] and cost <= limits[1] and type(selection.get('visible_records_available')) is int and selection['visible_records_available'] >= len(evidence)):
             raise InputError('Selected records violate declared budget or counts')
-        if selection['method'] == rs.NAME:
+        if selection['method'] in (rs.NAME, rs.PAIRED):
             audit = selection.get('context_audit', {})
             if not isinstance(audit, dict) or audit.get('selected_records') != len(evidence) or audit.get('selected_record_chars') != cost:
                 raise InputError('Selection audit counts differ from selected records')

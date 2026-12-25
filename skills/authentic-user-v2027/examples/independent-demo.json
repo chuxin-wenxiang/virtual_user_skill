@@ -1,0 +1,122 @@
+{
+  "format": "independent-history-v1",
+  "synthetic": true,
+  "subject": "demo-rich",
+  "industry": "domestic_hotel",
+  "orders": [
+    {
+      "order": "demo-booking-1",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel"
+    },
+    {
+      "order": "demo-booking-2",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel"
+    },
+    {
+      "order": "demo-booking-3",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel"
+    },
+    {
+      "order": "demo-booking-4",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel"
+    }
+  ],
+  "rows": [
+    {
+      "key": "s1",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel",
+      "order": "demo-booking-1",
+      "at": "2025-01-10T10:00:00+08:00",
+      "available_at": "2025-01-10T10:00:00+08:00",
+      "version": "original",
+      "kind": "quote",
+      "source": "survey",
+      "role": "self",
+      "field": "direct_feedback",
+      "text": "合成示例：预订时没有看清退改规则，后来想改日期才发现有限制。",
+      "context": "change_notice",
+      "event": null
+    },
+    {
+      "key": "s2",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel",
+      "order": "demo-booking-2",
+      "at": "2025-05-20T10:00:00+08:00",
+      "available_at": "2025-05-20T10:00:00+08:00",
+      "version": "original",
+      "kind": "quote",
+      "source": "survey",
+      "role": "self",
+      "field": "direct_feedback",
+      "text": "合成示例：价格列得清楚，没有到付款时才冒出来的费用。",
+      "context": "total_price",
+      "event": null
+    },
+    {
+      "key": "s3",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel",
+      "order": "demo-booking-3",
+      "at": "2025-09-25T10:00:00+08:00",
+      "available_at": "2025-09-25T10:00:00+08:00",
+      "version": "original",
+      "kind": "quote",
+      "source": "survey",
+      "role": "self",
+      "field": "direct_feedback",
+      "text": "合成示例：这次退改条件提前写明白，我比较放心。",
+      "context": "change_notice",
+      "event": null
+    },
+    {
+      "key": "action-a",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel",
+      "order": "demo-booking-3",
+      "at": "2025-10-03T10:00:00+08:00",
+      "available_at": "2025-10-03T10:00:00+08:00",
+      "version": "original",
+      "kind": "event",
+      "field": "occurred_at",
+      "action": "refund_requested"
+    },
+    {
+      "key": "msg-a",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel",
+      "order": "demo-booking-3",
+      "at": "2025-10-04T10:00:00+08:00",
+      "available_at": "2025-10-04T10:00:00+08:00",
+      "version": "original",
+      "kind": "quote",
+      "source": "message",
+      "role": "self",
+      "field": "direct_text",
+      "text": "退款还在处理中，我想知道最晚哪天能退回。",
+      "context": "refund_status",
+      "event": "action-a"
+    },
+    {
+      "key": "review-b",
+      "subject": "demo-rich",
+      "industry": "domestic_hotel",
+      "order": "demo-booking-4",
+      "at": "2025-10-08T10:00:00+08:00",
+      "available_at": "2025-10-08T10:00:00+08:00",
+      "version": "original",
+      "kind": "quote",
+      "source": "review",
+      "role": "self",
+      "field": "direct_text",
+      "text": "我没改主意，还是想在下单前看到全部费用。",
+      "context": "total_price",
+      "event": null
+    }
+  ]
+}

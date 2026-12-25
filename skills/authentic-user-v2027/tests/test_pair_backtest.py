@@ -40,7 +40,7 @@ class PairTests(unittest.TestCase):
         data=[{'date':d,'text':s,'industry':code} for d,s,code in
               [('2025-12-25','历史','train'),('2026-02-15','后续','train'),
                ('2026-01-02','其他行业','rental'),('2026-09-30','后续二','train')]]
-        rows=pb.au.records_from({'L2_attitude':{'verbatims':data}})
+        rows=pb.au.records_from({'synthetic': True, 'L2_attitude':{'verbatims':data}})
         self.assertEqual(pb.history(rows)['quotes'],['历史'])
         self.assertEqual(pb.future(rows,'train'),{'quarter':1,'target':['后续']})
         self.assertIsNone(pb.history(rows[1:]))

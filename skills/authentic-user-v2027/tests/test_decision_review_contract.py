@@ -96,6 +96,50 @@ class DecisionReviewContractTests(unittest.TestCase):
                          review.task(self.evidence, self.wire, "individual_memory", "rental")["atom_bindings"]})
         return final, errors, policies, by_path
 
+    def test_local_scope_checks_route_only_the_affected_component_back_to_review(self):
+        e, wire = self.evidence, self.wire
+        last, prev = (field(e, k, "score") for k in ("E005", "E003"))
+        for reason, refs, gap in (
+                ("最近两次均为10分。", [last], "missing_latest_scores"),
+                ("最近两次的记录里都是低分。", [last], "missing_latest_scores"),
+                ("最近两次的退改记录和低分。", [last], "missing_latest_scores"),
+                ("三次同业调查均为10分。", [last, prev], "too_few_score_times"),
+                ("最近两次均为10分。", [last, prev], "stated_score_differs"),
+                (f"最近一次调查评分为10分。另有{prev}。", [last], "uncited_locator"),
+                ("最近一次调查评分为10分。", [last], None)):
+            with self.subTest(reason=reason):
+                wire["prediction"].update(reason=reason, source_refs=refs)
+                original = copy.deepcopy(wire)
+                record = assessment(e, wire)
+                old, _ = review.assess(e, wire, record, "individual_memory", "rental")
+                self.assertEqual(old["prediction"], original["prediction"])
+                answer, audit = review.assess(e, wire, record, "individual_memory", "rental", survey_scope=True)
+                self.assertEqual(wire, original)
+                self.assertEqual(answer["hypotheses"], wire["hypotheses"])
+                self.assertFalse(audit["policy_withdrawals"])
+                if gap:
+                    self.assertIsNone(answer["prediction"])
+                    self.assertEqual(audit["review_contract_errors"][0]["status"], "review_pending")
+                    self.assertIn(gap, audit["review_contract_errors"][0]["error"])
+                else:
+                    self.assertTrue(audit["all_reviews_valid"])
+                    self.assertEqual(answer["prediction"], wire["prediction"])
+
+    def test_scope_skips_nonclaims_and_requires_complete_tied_surveys(self):
+        clock = [({"F001"}, {8}), ({"F002", "F003"}, {0})]
+        self.assertEqual(review.survey_gaps("最近一次调查为0分", ["F002"], clock),
+                         {"missing_latest_scores"})
+        self.assertFalse(review.survey_gaps("最近一次调查为0分", ["F002","F003"], clock))
+        self.assertEqual(review.survey_gaps("最近一次调查为8分", ["F002","F003"], clock),
+                         {"stated_score_differs"})
+        for phrase in ("如果最近两次均为0分", "假如最近两次调查给1分", "“最近两次均为0分”",
+                       "上次朋友给了低分", "最近两次同事给了高分", "近两次租车的费率", "上次退款为0元", "最近两次调查？", "航班F123", "车次T001",
+                       "上次调查提到办理慢", "不能说最近两次均为0分", "三次调查都提到隔音", "最近两次调查都提到隔音",
+                       "第六次调查为10分", "反馈所附的两次评分均为0分"):
+            self.assertFalse(review.survey_gaps(phrase, [], clock), phrase)
+        clock[1][1].add(2)
+        self.assertIn("incomplete_score_time", review.survey_gaps("最近一次评分", ["F002","F003"], clock))
+
     def test_prediction_overclaim_is_semantic_withdrawal_not_pending(self):
         record = assessment(self.evidence, self.wire)
         mark_overclaim(self.evidence, self.wire, record, 1, 0)

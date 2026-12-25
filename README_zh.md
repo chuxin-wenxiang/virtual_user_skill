@@ -2,7 +2,9 @@
 
 ## v2027 预览版
 
-[下载 alpha.27](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.27) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
+[下载 alpha.28](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.28) · [安装和使用](skills/authentic-user-v2027/README.md) · [合成访谈](skills/authentic-user-v2027/examples/interview-demo.md) · [评分时间线](skills/authentic-user-v2027/examples/timeline-demo.md)
+
+[alpha.28 独立时间核对](skills/authentic-user-v2027/references/independent-alpha28.md)分开核实实际动作、本人原话和当时可见时间。见[合成核对表](skills/authentic-user-v2027/examples/independent-demo.md)。[24 人来源复核](research/v2027/results-memory.md#来源复核与三轮稳定性)发现 8 条评分理由有引用缺口。194 次有效类别回答都沿用最近档，仍不能据此预测谁会改变态度。新版只做离线验证。
 
 [alpha.27 追问示例](skills/authentic-user-v2027/references/memory-alpha25.md#如何核实处理进度和本人取舍)将办理进度、本人取舍和他人意见分开核实。遇到“我没改主意”，先确认原来的考虑今天是否仍适用。旧记忆可核验并更新到新目录。此修订仅做离线验证。
 
