@@ -17,7 +17,7 @@ def assess(bundle, checked, review, *, scope=None):
                      bundle.get('industry_filter'), citations=version in fp.CITATION_VERSIONS,
                      evidence_first=version in fp.EVIDENCE_FIRST_VERSIONS, payout=scope=='complaint',
                      personal=dp.version_policy(version)==dp.POLICY,
-                     survey_scope=version in au.TIME_SOURCE_VERSIONS)
+                     survey_scope=version in au.TIME_SOURCE_VERSIONS, details=version in au.DETAIL_VERSIONS)
     if version in au.REPORT_CONTEXT_VERSIONS and scope != 'complaint':
         audit['interview_context'] = ic.context(bundle, wire, audit['reviewed_sources'])
     if version in au.UPDATE_VERSIONS and scope in ('priority', 'attitude', None):

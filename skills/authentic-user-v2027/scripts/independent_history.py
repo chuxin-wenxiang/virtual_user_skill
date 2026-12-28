@@ -47,12 +47,13 @@ def key(value):
     return value
 
 
-def candidate_window(archive, buyer_id, industry, cutoff):
+def candidate_window(archive, buyer_id, industry, cutoff, *, separate_clocks=False):
     require(type(archive.get("buyer_id")) in (str, int)
             and str(archive["buyer_id"]) == key(buyer_id) and industry in au.INDUSTRIES,
             "Mismatched archive or industry")
     end = CLOCK(cutoff)
-    votes = [x for x in au.records_from(archive, end, industry) if x["kind"] == "survey"]
+    records = au._project(archive, end, industry, normalized=False, separate_clocks=separate_clocks)
+    votes = [x for x in records if x["kind"] == "survey"]
     require(votes, "No eligible earlier survey")
     last = max(au.date_value(r["date"]) for r in votes)
     scores = {r["score"] for r in votes if au.date_value(r["date"]) == last}
@@ -71,7 +72,9 @@ def candidate_window(archive, buyer_id, industry, cutoff):
             continue
         require(stamp <= last, "A later survey has no usable score or tags")
         if "available_at" in r:
-            require(CLOCK(r["available_at"]) == stamp, "Require a checkable baseline survey clock")
+            seen = CLOCK(r["available_at"])
+            clock_ok = stamp <= seen < end if separate_clocks else seen == stamp
+            require(clock_ok, "Require a checkable baseline survey clock")
         if stamp == last:
             require(au.score_value(r.get("score")) in scores, "Check all latest survey entries")
             raw = r["date"]
@@ -147,7 +150,7 @@ def archive_order_key(value):
     return None
 
 
-def historical_fields(archive, industry, last, votes):
+def historical_fields(archive, industry, last, votes, *, separate_clocks=False):
     """Require an exact raw text and matching survey score. Never infer provenance from a date join."""
     scores = {(au.date_value(v["date"]), v["score"]) for v in votes}
     index = defaultdict(set)
@@ -173,7 +176,7 @@ def historical_fields(archive, industry, last, votes):
         score = au.score_value(r.get("score"))
         if score is None or (when, score) not in scores:
             continue
-        if "origin" in r and not au.survey_origin(r, None):
+        if "origin" in r and not au.survey_origin(r, None, separate_clocks=separate_clocks):
             continue
         if not re.search(r"[ T]\d\d:\d\d:\d\d", r["date"]):
             continue

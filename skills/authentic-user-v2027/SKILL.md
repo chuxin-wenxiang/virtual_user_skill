@@ -2,7 +2,7 @@
 name: authentic-user-v2027
 description: "用户明确要求全真用户 v2027、用某位用户的历史反馈模拟访谈、核对同业评分、建立动态个人记忆、核对独立时间的本人原话与订单事件、比较新增经历前后的判断、统计个人历史标签或指定词频次、核对原话与推断、比较同一人重复回答的差异，或对同一人的需求做有依据的追问时使用。依赖获准使用的本地档案。未提供真实档案时只能演示合成案例。"
 metadata:
-  version: "2027.0.0-alpha.28"
+  version: "2027.0.0-alpha.29"
   validation-status: "experimental-unvalidated"
 ---
 
@@ -21,6 +21,8 @@ metadata:
 **问历史升降档、何时变过、是否回到原档**，按[时间线指南](references/personal-alpha22.md)运行 `python3 scripts/attitude_timeline.py build --dir "$T" --buyer-id USER_ID --industry rental --cutoff 2026-01-01`，把示例行业和时间换成实际范围，`$T` 使用新的私有目录。用同参数把 `build` 换成 `verify`，读 `timeline.md`。只查历史时不调用模型。调查和反馈附分分开。缺分、冲突时不跨过该时点比较。对照最近有分调查，区分较早、同时与严格更晚的反馈。说话人、对象、情境和前后立场需由原话核实。不要把变档称为本人明确改口。
 
 **问末次调查后实际发生了什么**，先查有没有带独立时间和可见时间的原始资料。按[独立时间核对指南](references/independent-alpha28.md)用 `independent_history.py build` 和 `verify` 在本机核对。分开报告已经发生的事件、本人原话、仍待核实的取舍。无订单的本人答复不能证明交易经历。资料不足就标明缺口。交易评价不得借用调查日期，真实租车档案须核实直接问卷文字的来源。核对表里的后来记录只供本地核实，不能拼入常规访谈题面或写回档案。
+
+**专门检验本人是否改变了取舍**，用[三组对照](references/detail-alpha29.md#如何分开核对事件和表态)逐步增加材料。只在基线原话实际可见后发生事件、随后本人又有独立表态且都在截止前可见时，才可准备对照。三组分开读，原始事件、本人改口、评分变化分开报告。无可核查链条时保留未知，注明缺口和分母。不要用模型补写事件或本人原话。
 
 **同一个人有了新经历，或要长期跟踪**，按[动态个人记忆指南](references/memory-alpha25.md)在本机用 `memory_history.py build` 建立同业快照，`advance` 另存新增记录，`verify` 核对先前窗口。每次从档案重建，不能把模拟回答写回。较早的要求继续保留，另行核实哪些条件仍适用。遇到历史更正先查明来源，再重建新目录。
 
@@ -51,6 +53,7 @@ python3 scripts/interview.py start --dir "$D" --buyer-id USER_ID --question '下
 2. `individual_memory` 允许有限推断。`limited_attitude` 可概括历史并提出条件反应，`hypotheses` 留空，`prediction` 为 null。`facts_only` 只列事实与未知。`insufficient` 只说明未知。档位仅反映选中资料的深度。
 3. 使用 `decision-bound-v5`。以下为通用上限，按本题结构收窄。`facts` 选至多 4 个 F 字段或 T 统计编号。`summaries` 最多 1 条历史概括，只依据 text 或 score。`hypotheses` 最多 2 条有界解释，第一人称低置信模拟，避免通用原因清单。`reactions` 最多 2 条，注明“如果……可能……”。每条只写 `text/source_refs/confidence`，一条一个判断。来源字段须独立选齐，脚本提取完整原话。`unknowns` 单列缺口，不在合理判断里夹带“资料没写”等自由声明。参见[合成回答](examples/answer-decision-demo.json)。
 4. 仅在本题允许提出关注点假设时执行这一步。每个关注点都要有该条实际用到的本人原话。只有标签或评分时只留待核实线索。标签次数不证明个人排序。明确要求、曾经遇到、已经解决、朋友经历应分清。新近的本人明确表述可改变候选重点，最近一次顺带提及不等于改变偏好。从原话中找能区分不同解释的具体场景和取舍。不要把一次提及说成特别重视，也不要从抱怨倒推问题解决后一定加分。心理和社会机制只作为可反证的解释，不编动机、身份或具体金额。
+   - 先写可单独理解的首句，保留本人做选择的对象、条件和方向。删掉“只有、除非、不再”或一个时间界限会改变适用范围时，必须保留相同含义。省去通用理由，不能删去例外。提示里列出的字段只供查找。参见[如何保留个人条件](references/detail-alpha29.md)。
 5. 先看支持和相反的可见证据，生成前不读脚本对照。仅当态度题且档位允许时可给 `prediction`，含 `direction/reason/source_refs/confidence`，须有自己的同业 text 或 score。若仅依据最近同业调查延续，可自主选 `reason=latest_survey_persistence` 和低置信度，方向必须匹配，且只选齐该时点全部调查评分。最近时点分数冲突不适用。条件与反应用中文逗号分开，分别引本人有据的同向表述。反应涉及明确类别时还要选本条相应类别的同业评分。含估计合计最多 6 条判断。依据不足用 `prediction=null`，无需再选 `no_supported_estimate`。不补历史分。冲突时隔离估计并保留弃答。
 6. `complaint` 只允许两种缺口代码和至多一条本人历史自述。`facts`、假设和反应留空。缺少直接依据时写 `missing_complaint_compensation` 与 `missing_amount`。只有实际获赔有据、数额未知时单留后者。概括仅能选同一条 `text`。只知道投诉或尚未收款时，原样保留直接相关的无金额短句，不能截去反例。交付金额前要在完整原句核对本人、实际收款及用途。审核若要求 `payout_check`，按[示例](references/complaint-alpha21.md)填状态、原句摘录和原样金额。退款、申请、承诺、通知均不证明已获赔。核对失败时保留待审，不另行猜数。
 
@@ -59,6 +62,8 @@ python3 scripts/interview.py review --dir "$D"
 ```
 
 只把 `review-prompt.txt` 交给核源环节，由宿主保存 `review.json`。若可隔离上下文，核源时只保留本次审核任务。逐条按 `decision-scope-v1` 审核实际选择的完整字段，索引只用于核对时间和范围。不得借其他条目、未选字段或脚本基线补证。历史主张即使嵌在假设里也须 `faithful_summary`。未来不确定性与历史缺失不同。自由缺失句按边界规则处理，过度推断按语义问题处理。不能重写原候选或替审核者造结论。
+
+任务有 `detail_check_for` 时逐项填 `detail_check`。逐句指出[原话和解释里的对应片段](references/detail-alpha29.md#如何核对个人解释)。保留话题却丢了个人条件的，只给核实问题。改了方向、对象或范围的，按分句原义拒绝。找不到连续片段或只有宽泛的标签时，不能硬凑引文。
 
 审核任务有 `personal_check_for` 时，所有 `items` 都要有 `personal_check`。列出的判断分别核对 `speaker`、`specificity`、`relation`，其余三项都填 `not_applicable`。任务无此键时不加该对象。核对每个并列属性，分清本人明确说过、同向推断、仅提及和反向推断。见[字段约定及示例](references/personal-alpha22.md)。缺项是待复核，语义错误要指出具体问题。
 
@@ -92,7 +97,7 @@ python3 scripts/interview.py verify --dir "$D"
 
 频次工具用旧 56 人本地复核过[计数与范围](references/frequency-alpha17.md)。同一时点同一项只计一次。检索到字面词不能证明本人立场、独立订单数或事件真实性。
 
-普通访谈无需运行批试。[alpha.28 事后复核](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.28/research/v2027/results-memory.md#来源复核与三轮稳定性)发现部分旧档案的文字来源或完整性存在问题。原成绩保留。新版只完成了离线检查，独立语义评审未完成。
+普通访谈无需运行批试。[alpha.28 事后复核](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.28/research/v2027/results-memory.md#来源复核与三轮稳定性)发现部分旧档案的文字来源或完整性存在问题。原成绩保留，旧试验的独立语义评审未完成。alpha.29 用合成材料试过解释和改口识别。43 个真实酒店窗口中没有可验证的完整独立时间链，真人改口识别率尚不可估计。
 
 [动态记忆专项](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.25/research/v2027/results-memory.md)使用另一批 24 人和相同历史，三组共 194 次有效类别判断都与最近调查同档。唯一的后续变档者均未识别。解释更常引用近期原话，同时要核对旧条件。该试验使用短题，独立语义评分待收。
 
@@ -100,4 +105,4 @@ python3 scripts/interview.py verify --dir "$D"
 
 仅获本批资料范围明确授权且确认费用路径后才能发起可选外部批试。只用已确认的现有套餐，不读 API Key、不充值、不走付费回退，遇额度或传输错误即停。机器复核与独立人工评审分开记录。当前没有证据证明可替代真人访谈或稳定提高未见用户预测。
 
-兼容读取 alpha.1–alpha.22 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。
+兼容读取 alpha.1–alpha.28 证据包。旧 `authentic_user.py interview`、`plan_review.py precheck`、`decision_review.py prompt/finalize` 与 `check-answer` 仍可单独使用，详见[底层协议](references/decision-20261031.md)。新引导流程使用当前版本包。旧冻结试验须沿用当时源码，不能换指令、补填失败记录或倒改历史分数。

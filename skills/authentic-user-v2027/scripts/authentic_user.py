@@ -14,17 +14,18 @@ from pathlib import Path
 import re
 import sys
 
-VERSION = "2027.0.0-alpha.28"
-TIME_SOURCE_VERSIONS = {VERSION}
-NEUTRAL_PROBE_VERSIONS = {"2027.0.0-alpha.27", VERSION}
-DEPTH_GUIDANCE_VERSIONS = {"2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
-MEMORY_VERSIONS = {"2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
-UPDATE_VERSIONS = {"2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
-REPORT_CONTEXT_VERSIONS = {"2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
-EVIDENCE_FIRST_VERSIONS = {"2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
-SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
-DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
-CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION}
+VERSION = "2027.0.0-alpha.29"
+DETAIL_VERSIONS = {VERSION}
+TIME_SOURCE_VERSIONS = {"2027.0.0-alpha.28", VERSION}
+NEUTRAL_PROBE_VERSIONS = {"2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
+DEPTH_GUIDANCE_VERSIONS = {"2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
+MEMORY_VERSIONS = {"2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
+UPDATE_VERSIONS = {"2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
+REPORT_CONTEXT_VERSIONS = {"2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
+EVIDENCE_FIRST_VERSIONS = {"2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
+SUPPORTED_BUNDLE_VERSIONS = {"2027.0.0-alpha.1", "2027.0.0-alpha.2", "2027.0.0-alpha.3", "2027.0.0-alpha.4", "2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
+DECISION_BUNDLE_VERSIONS = {"2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
+CONTEXT_BUNDLE_VERSIONS = {"2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION}
 LOCAL_TZ = timezone(timedelta(hours=8))
 INDUSTRIES = {
     "airplane": "国内机票", "domestic_hotel": "国内酒店",
@@ -128,7 +129,7 @@ def precise_stamp(value):
         raise InputError("Invalid source time") from exc
 
 
-def survey_origin(item, cutoff):
+def survey_origin(item, cutoff, *, separate_clocks=False):
     """Check the field and clock declarations. Upstream still has to audit the actual source."""
     origin = item.get("origin")
     if (not isinstance(origin, dict) or
@@ -142,7 +143,8 @@ def survey_origin(item, cutoff):
         available = precise_stamp(origin["available_at"])
         # A retrospective link with a delay needs two clocks. Keep it in
         # the independent evidence report, never backdate it in a single-clock view.
-        return said == precise_stamp(item["date"]) == available and (
+        clock_ok = said <= available if separate_clocks else said == available
+        return clock_ok and said == precise_stamp(item["date"]) and (
             cutoff is None or available < cutoff)
     except (InputError, KeyError):
         return False
@@ -153,7 +155,7 @@ def records_from(archive, cutoff=None, industry=None):
     return _project(archive, cutoff, industry, normalized=False)
 
 
-def _project(archive, cutoff, industry, *, normalized):
+def _project(archive, cutoff, industry, *, normalized, separate_clocks=False):
     """The normalized path is only for structural checks on already exported fields."""
     if archive.get("version") == "independent-history-v1":
         end = precise_stamp(archive.get("visibility_end_exclusive"))
@@ -188,6 +190,18 @@ def _project(archive, cutoff, industry, *, normalized):
             ind = item.get("industry")
             if not isinstance(ind, str) or ind not in INDUSTRIES or (industry and ind != industry):
                 continue
+            # A regular interview stores one clock. Never backdate a row with
+            # a different explicit arrival, even when queried after both times.
+            # An independently checked diagnostic may read a *survey* at its
+            # declared availability. Its quotes come from the separate manifest.
+            if not normalized and "available_at" in item:
+                try:
+                    arrival = precise_stamp(item["available_at"])
+                except InputError:
+                    continue
+                if arrival != when and not (separate_clocks and kind == "survey" and
+                                            cutoff is not None and when <= arrival < cutoff):
+                    continue
             # Legacy rental profiles could copy a trade review onto a survey clock.
             # Only the direct field with its own provenance can restore a marked row.
             needs_origin = not normalized and (
@@ -423,7 +437,7 @@ def validate_bundle(bundle):
             raise InputError("Evidence violates industry filter")
     if evidence != sorted(evidence, key=lambda row: (date_value(row["date"]), row["kind"], row["source_record_sha256"])):
         raise InputError("Evidence must be ordered chronologically")
-    capability, summary = summarize(evidence, bundle["skill_version"] in ("2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", VERSION), resolve_score_ties=bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS)
+    capability, summary = summarize(evidence, bundle["skill_version"] in ("2027.0.0-alpha.5", "2027.0.0-alpha.6", "2027.0.0-alpha.7", "2027.0.0-alpha.8", "2027.0.0-alpha.9", "2027.0.0-alpha.10", "2027.0.0-alpha.11", "2027.0.0-alpha.12", "2027.0.0-alpha.13", "2027.0.0-alpha.14", "2027.0.0-alpha.15", "2027.0.0-alpha.16", "2027.0.0-alpha.17", "2027.0.0-alpha.18", "2027.0.0-alpha.19", "2027.0.0-alpha.20", "2027.0.0-alpha.21", "2027.0.0-alpha.22", "2027.0.0-alpha.23", "2027.0.0-alpha.24", "2027.0.0-alpha.25", "2027.0.0-alpha.26", "2027.0.0-alpha.27", "2027.0.0-alpha.28", VERSION), resolve_score_ties=bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS)
     if capability != bundle["capability"] or summary != bundle.get("derived_summary"):
         raise InputError("Derived fields do not match selected evidence")
     if bundle['skill_version'] in CONTEXT_BUNDLE_VERSIONS:

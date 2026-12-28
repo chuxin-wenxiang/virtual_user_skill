@@ -25,6 +25,17 @@
         "speaker": "self",
         "specificity": "same_scope",
         "relation": "direct"
+      },
+      "detail_check": {
+        "state": "retained",
+        "links": [
+          {
+            "clause_index": 0,
+            "ref": "F016",
+            "source_span": "退改条件提前写明白",
+            "answer_span": "提前看清退改条件"
+          }
+        ]
       }
     },
     {
@@ -48,6 +59,17 @@
         "speaker": "self",
         "specificity": "same_scope",
         "relation": "direct"
+      },
+      "detail_check": {
+        "state": "retained",
+        "links": [
+          {
+            "clause_index": 0,
+            "ref": "F010",
+            "source_span": "没有到付款时才冒出来的费用",
+            "answer_span": "付款前能不能看清总价"
+          }
+        ]
       }
     },
     {
@@ -84,6 +106,17 @@
         "speaker": "self",
         "specificity": "same_scope",
         "relation": "direct"
+      },
+      "detail_check": {
+        "state": "retained",
+        "links": [
+          {
+            "clause_index": 0,
+            "ref": "F016",
+            "source_span": "退改条件提前写明白",
+            "answer_span": "事先写清退改条件"
+          }
+        ]
       }
     }
   ]

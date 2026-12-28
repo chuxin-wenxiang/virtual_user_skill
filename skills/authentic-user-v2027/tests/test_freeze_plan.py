@@ -44,7 +44,7 @@ class LocalFreeze(unittest.TestCase):
             self.assertFalse(meta['consent_recorded'])
             self.visible()
             frozen=fp.freeze(self.inputs,self.judges,self.config,self.review,self.run)
-            self.assertEqual(frozen['source_count'],19)
+            self.assertEqual(frozen['source_count'],20)
             self.assertEqual(frozen['model_calls'],0)
             self.assertFalse(frozen['usage_or_billing_verified'])
             self.assertFalse((self.run/'consent.json').exists())
@@ -80,7 +80,7 @@ class LocalFreeze(unittest.TestCase):
         self.assertFalse((self.run/'frozen-sources').exists())
         self.assertFalse(self.run.exists())
         self.visible()
-        self.assertEqual(fp.freeze(self.inputs,self.judges,self.config,self.review,self.run)['source_count'],19)
+        self.assertEqual(fp.freeze(self.inputs,self.judges,self.config,self.review,self.run)['source_count'],20)
 
     def test_preserve_existing_and_partial_runs(self):
         self.prepare()

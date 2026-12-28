@@ -91,7 +91,7 @@ class EvidenceFirst(unittest.TestCase):
             for scope in (*fp.SCOPES,'general'):
                 previous=dp.generation_policy(scope,level,skill_version=old['skill_version'])
                 current=dp.generation_policy(scope,level)
-                changed=scope in ('attitude','priority','general') and level!='individual_memory'
+                changed=scope in ('attitude','priority','general')
                 self.assertEqual(current!=previous,changed)
 
     def test_new_and_frozen_requests_use_matching_version_index(self):

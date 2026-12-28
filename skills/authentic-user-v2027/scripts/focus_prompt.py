@@ -97,6 +97,7 @@ def evidence_first(bundle, scope):
     shown = {k:v for k,v in bundle.items() if k!='derived_summary'}
     version = bundle['skill_version']
     instructions = dp.generation_policy(scope,level,policy=dp.version_policy(version),skill_version=version)
+    instructions += dp.constraint_hints(bundle['evidence'],scope,level,dp.version_policy(version),version)
     if bundle['skill_version'] in au.REPORT_CONTEXT_VERSIONS and level == 'individual_memory' and ic.host_rules(scope):
         instructions += '\n' + ic.host_rules(scope)
     if (bundle['skill_version'] in au.UPDATE_VERSIONS and scope in ('priority','attitude')
@@ -109,7 +110,8 @@ def evidence_first(bundle, scope):
         if current_memory:
             import personal_memory as memory
             index = memory.from_bundle(bundle)
-            instructions += '\n' + memory.guidance(index, scope, behavior=True, limited=limited)
+            instructions += '\n' + memory.guidance(index, scope, behavior=True, limited=limited,
+                                                           detail=version in au.DETAIL_VERSIONS)
             if version in au.TIME_SOURCE_VERSIONS:
                 instructions += '\n' + memory.period_guide(index, scope)
     return (instructions
@@ -122,7 +124,7 @@ def evidence_first(bundle, scope):
 
 def guided(bundle, scope):
     """Host entry point. Keep scoped() for replay of the earlier speaker-swap test."""
-    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25','2027.0.0-alpha.26','2027.0.0-alpha.27',au.VERSION},
+    require(scope!='complaint' or bundle['skill_version'] in {'2027.0.0-alpha.21','2027.0.0-alpha.22','2027.0.0-alpha.23','2027.0.0-alpha.24','2027.0.0-alpha.25','2027.0.0-alpha.26','2027.0.0-alpha.27','2027.0.0-alpha.28',au.VERSION},
             'Rebuild a current bundle for a scoped complaint interview')
     if bundle['skill_version'] in EVIDENCE_FIRST_VERSIONS:
         require(scope in SCOPES, 'Choose an explicit interview scope')

@@ -191,6 +191,7 @@ class ReviewedOnly(unittest.TestCase):
 
     def test_notes_use_only_exact_reviewed_sources(self):
         self.review["items"][0]["clauses"][0]["source_refs"]=["F004"]
+        self.review["items"][0]["detail_check"]["links"][0].update(ref="F004",source_span="没有看清退改规则")
         delivered=self.deliver()
         audit=delivered["review-audit.json"]
         data=audit["experience_update"]

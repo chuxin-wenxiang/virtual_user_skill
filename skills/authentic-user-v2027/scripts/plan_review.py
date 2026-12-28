@@ -72,7 +72,8 @@ def request_schema(run, batch):
 def review_instructions(run):
     _,reviewer=protocols(run)
     if run['model_config']['transport'].get('review_binding')==decision_review.BOUND_SCHEMA:
-        return reviewer.instructions(run['model_config']['transport'].get('generation_policy'), batch=True)
+        return reviewer.instructions(run['model_config']['transport'].get('generation_policy'), batch=True,
+                                     details=run.get('skill_version') in au.DETAIL_VERSIONS)
     return reviewer.INSTRUCTIONS
 
 
@@ -114,7 +115,8 @@ def derive(evidence, wire, review, run, level=None, industry=None, *, scope=None
             final,trace=ar.assess(evidence,wire,review,level,industry,
                                   payout=policy in ap.PAYOUT_POLICIES and scope=='complaint',
                                   personal=policy==ap.POLICY,
-                                  survey_scope=run.get('skill_version') in au.TIME_SOURCE_VERSIONS)
+                                  survey_scope=run.get('skill_version') in au.TIME_SOURCE_VERSIONS,
+                                  details=run.get('skill_version') in au.DETAIL_VERSIONS)
             return {'answer':ap.render(evidence,final,level,industry), **trace}
         errors=[];policy=[];decisions=[]
         final=ar.apply(evidence,wire,review,errors,policy,level,industry,decisions)
@@ -214,7 +216,8 @@ def candidates(root,calls,prompts,run):
                 candidate,log=precheck_task(run, payload, wire)
                 task=ar.task(context['evidence'],candidate,context.get('capability',{}).get('level'),context.get('target_industry'),
                              payout=log.get('scope')=='complaint' and log.get('generation_policy') in ap.PAYOUT_POLICIES,
-                             personal=log.get('generation_policy')==ap.POLICY)
+                             personal=log.get('generation_policy')==ap.POLICY,
+                             details=run.get('skill_version') in au.DETAIL_VERSIONS)
                 task.update(original_wire_sha256=ar.digest(wire),precheck=log)
             elif ap is atomic_protocol:
                 candidate, log = precheck(payload['user_context']['evidence'], wire, payload['user_context'].get('capability',{}).get('level'))

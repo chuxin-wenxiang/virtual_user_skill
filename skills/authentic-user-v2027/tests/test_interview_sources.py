@@ -58,6 +58,7 @@ class InterviewSources(unittest.TestCase):
 
     def test_removal_is_local_to_one_hypothesis(self):
         self.items[0]['clauses'][0]['source_refs'] = ['F004']
+        self.items[0]["detail_check"]["links"][0].update(ref="F004",source_span="没有看清退改规则")
         body,audit,final = self.deliver()
         first,other = body.split('## 条件反应')
         self.assertNotIn('F016',first)
@@ -69,6 +70,7 @@ class InterviewSources(unittest.TestCase):
         self.wire['reactions'][0]['source_refs'] = ['F004','F016']
         clauses = self.items[2]['clauses']
         clauses[0].update(source_refs=['F004'],reason='DO_NOT_COPY_PRIVATE_REVIEW_REASON')
+        self.items[2]["detail_check"]["links"][0].update(ref="F004",source_span="没有看清退改规则")
         clauses.reverse()
         self.items.reverse()
         body,audit,_ = self.deliver()
@@ -127,6 +129,7 @@ class InterviewSources(unittest.TestCase):
                                         source_refs=['F016','F014','F008'])
         clauses = self.items[2]['clauses']
         clauses[0]['source_refs'] = ['F016','F014']
+        self.items[2]['detail_check']['links'][0]['answer_span']='条件提前写清'
         for refs in (['F016'],['F008'],['F014']):
             with self.subTest(refs=refs):
                 clauses[1]['source_refs'] = refs
@@ -154,7 +157,7 @@ class InterviewSources(unittest.TestCase):
         self.wire['prediction'] = dict(direction='promoter',reason='条件清楚时可能更满意。',
                                        source_refs=['F013','F014'],confidence='low')
         c = dict(self.items[2]['clauses'][1],source_refs=['F013'])
-        self.items.append({'atom_index':3,'personal_check':dict.fromkeys(('speaker','specificity','relation'),'not_applicable'),
+        self.items.append({'atom_index':3,'detail_check':dict(state='not_applicable',links=[]),'personal_check':dict.fromkeys(('speaker','specificity','relation'),'not_applicable'),
                            'clauses':[dict(c,clause_index=i) for i in range(2)]})
         body,audit,final = self.deliver('attitude')
         self.assertIsNone(final['prediction'])
@@ -194,6 +197,7 @@ class InterviewSources(unittest.TestCase):
     def test_alpha17_compatibility_preserves_original_report_and_audit(self):
         for item in self.items:
             del item['personal_check']
+            del item['detail_check']
         self.bundle['skill_version']='2027.0.0-alpha.17'
         self.bundle['bundle_sha256']=au.bundle_digest(self.bundle)
         self.answer['bundle_sha256']=self.bundle['bundle_sha256']

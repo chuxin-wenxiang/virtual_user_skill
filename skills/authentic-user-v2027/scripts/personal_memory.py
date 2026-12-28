@@ -285,7 +285,7 @@ def period_guide(data, scope):
     return "\n".join(lines)
 
 
-def guidance(data, scope, *, behavior, limited=False):
+def guidance(data, scope, *, behavior, limited=False, detail=False):
     """Citation locators and checks only. No scores, baseline answer or user strings in policy."""
     require(scope in ("priority", "attitude") and type(behavior) is bool and type(limited) is bool, "Unknown memory task")
     if data is None:
@@ -311,6 +311,8 @@ def guidance(data, scope, *, behavior, limited=False):
     if limited:
         lines.append("当前只有有限证据。只核对历史原话里的对象、限制和例外。允许有据的条件反应，"
                      "禁止填关注点假设或下次类别估计。hypotheses 留空，prediction 必须为 null。")
+    elif detail and scope == "priority":
+        lines.append("先核对一项具体取舍。旧条件与新情境并存时，只谈本题适用的一项。保留反例，不靠照抄字词显示个人差异。")
     elif scope == "priority":
         lines.append("先比较两端。找到一句只适合此人的具体条件，把原文中最有区别的短语嵌入假设，"
                      "保留否定。新说法若只补充场景，保留仍适用的旧条件。改口有直接依据才替换。")

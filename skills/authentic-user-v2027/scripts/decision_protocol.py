@@ -221,7 +221,21 @@ summaries 只概括选中的 text 或 score，概括多期须选齐各期字段�
         if spec['prediction'].get('type') != 'null':
             rules.append("""把相邻同业调查按时点比较。去掉同一时点的重复，缺分或冲突处不跨过，分清分值变动、类别变化、变后返回。区别调查分数与反馈附分。留意原话与分数不一致，禁止猜成同一订单。
 若拟偏离最近类别，找最近有分调查时点或之后本人说过的具体变化或改口，检查相反证据，分别选取最近同业调查评分与原话。不把一般情绪、同业常识、某一属性的满意或假设情景当作整体转向。只有评分变化时至多作未校准外推，不能宣称本人态度已变。""")
+    if (policy == POLICY and (skill_version or au.VERSION) in au.DETAIL_VERSIONS
+            and scope in ('attitude','priority','general') and spec['reactions']['maxItems']):
+        from personal_detail import GENERATE, LIMITED
+        rules.append(GENERATE)
+        if level == "limited_attitude":
+            rules.append(LIMITED)
     return '\n'.join(rules)+'\n'+sr.MAP_INSTRUCTIONS
+
+
+def constraint_hints(evidence, scope, level, policy, version):
+    if (policy == POLICY and (version or au.VERSION) in au.DETAIL_VERSIONS
+            and scope in ('priority','attitude','general') and level in ('individual_memory','limited_attitude')):
+        from personal_detail import cue_index
+        return cue_index(evidence)
+    return ''
 
 
 def request(payload, *, policy=POLICY, skill_version=None):
@@ -232,7 +246,8 @@ def request(payload, *, policy=POLICY, skill_version=None):
     keys = ('target_industry','capability','evidence','source_catalogue','source_map')
     visible = {'question':payload['question'], 'user_context':{k:context[k] for k in keys}}
     available=bool(context['source_catalogue']['statistics'])
-    return (generation_policy(scope, level, policy=policy, skill_version=skill_version)+'\nINPUT_JSON:\n'+json.dumps(visible,ensure_ascii=False)+'\n',
+    hints = constraint_hints(context['evidence'], scope, level, policy, skill_version)
+    return (generation_policy(scope, level, policy=policy, skill_version=skill_version)+hints+'\nINPUT_JSON:\n'+json.dumps(visible,ensure_ascii=False)+'\n',
             generation_schema(scope, level, has_stat=available, policy=policy))
 
 

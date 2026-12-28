@@ -55,6 +55,8 @@ class PublicReplay(unittest.TestCase):
                 self.assertEqual(result['hand_authored_personal_checks'],12)
                 for item in review['items']:
                     item.pop('personal_check')
+                    mark = item.pop('detail_check')
+                    self.assertEqual(mark['state'],'retained' if item['atom_index']==1 else 'not_applicable')
                 self.assertEqual(read(d/'review-audit.json')['lead_only_count'],0)
             self.assertEqual(review,saved[rid]['review'])
             self.assertEqual(read(d/'evidence.json')['skill_version'],replay.au.VERSION)

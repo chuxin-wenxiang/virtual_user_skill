@@ -387,7 +387,7 @@ class DecisionInputTests(unittest.TestCase):
         rv=vw.au.read_object(self.f.review_file);rv['inputs_manifest_sha256']=vw.digest(vw.au.read_object(self.inputs/'manifest.json'))
         rf=self.f.root/'decision-review.json';rf.write_text(json.dumps(rv))
         target=self.f.root/'decision-run'
-        with self.assertRaisesRegex(vw.au.InputError,'19 current execution sources'):vw.freeze(self.inputs,cf,rf,target)
+        with self.assertRaisesRegex(vw.au.InputError,'20 current execution sources'):vw.freeze(self.inputs,cf,rf,target)
         self.assertFalse(target.exists())
 
 

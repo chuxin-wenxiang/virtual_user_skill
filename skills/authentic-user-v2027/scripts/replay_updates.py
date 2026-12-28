@@ -111,7 +111,17 @@ def replay(directory, *, current_report=False):
             vw.save(d/'review.original.json',review)
             additions={0:dict.fromkeys(('speaker','specificity','relation'),'not_applicable'),
                        1:dict(speaker='self',specificity='same_scope',relation='direct')}
-            review=dict(review,items=[dict(item,personal_check=additions[item['atom_index']])
+            # Both spans are hand-located in the digest-locked synthetic fixture.
+            quote=sr.lookup(b['evidence'])[job['ref']]['value']
+            fields=next(item for item in review['items'] if item['atom_index']==1)
+            c,=[c['clause_index'] for c in fields['clauses'] if c['role']=='topic_hypothesis']
+            from clause_review import clauses
+            phrase=clauses(raw['hypotheses'][0]['text'])[c]
+            pair=dict(clause_index=c,ref=job['ref'],source_span=quote.split('最在意的是')[1].rstrip('。'),
+                      answer_span=phrase.split('关注')[-1].split('在意')[-1].rstrip('。'))
+            details={0:dict(state='not_applicable',links=[]),1:dict(state='retained',links=[pair])}
+            review=dict(review,items=[dict(item,personal_check=additions[item['atom_index']],
+                                           detail_check=details[item['atom_index']])
                                       for item in review['items']])
         vw.save(d/'review.json', review)
         interview.step(d, 'finish')
@@ -138,7 +148,7 @@ def replay(directory, *, current_report=False):
     vw.require(EXAMPLE.read_bytes() == text.encode('utf-8'), 'Illustrated case differs from fixture')
     if current_report:
         text = ('> 本次用当前版本重新排版 alpha.16 的合成回答和审核记录。'
-                '保留原始评分，另给固定合成样例补入手写的个人依据检查项，没有重新生成回答。复算时在下方命令加上 `--current-report`。\n\n'+text)
+                '保留原始评分，另给固定合成样例补入手写的个人依据检查项和细节对应位置，没有重新生成回答。复算时在下方命令加上 `--current-report`。\n\n'+text)
     au.write_new(root/'change-demo.md', text)
     summary = {'synthetic': True, 'model_calls': 0, 'reports': len(scores),
                'fixture_version': uc.fp.CHALLENGE_VERSION, 'reader_version': au.VERSION,

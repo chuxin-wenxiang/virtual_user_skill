@@ -61,6 +61,10 @@ def lead_note(link):
             'grade_origin':'缺少所说变化的评分起点','grade':'没有对应类别的同业评分',
             'priority':'本人没有在所引原话中明确排序','repetition':'重复提及的依据不足',
             'intensity':'需核实本人重视到什么程度','industry':'所引原话来自其他行业',
+            'detail_too_general':'解释只保留了话题，须回到原话核对具体条件',
+            'detail_unclear':'个人取舍或适用条件仍不清楚',
+            'detail_check_qualifier':'需核对解释是否遗漏适用条件或否定',
+            'detail_generic_span':'核对的短语太宽泛，尚未定位本人条件',
             'refund':'需要分清退订与实际退款'}
     name='关注点' if link['kind']=='topic_hypothesis' else '条件反应'
     return name+' '+pos+' 暂不作为个人判断。'+'，'.join(labels[k] for k in link['personal_gaps'])+'。'
@@ -296,6 +300,10 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
     if subject=='attitude' and include_attitude and info and show_history:
         questions+=attitude_prompts(info,pre['trace']['forecast_basis'])
     section('建议向本人追问',questions)
+    if (bundle['skill_version'] in au.DETAIL_VERSIONS and depth['level']=='limited_attitude'
+            and scope in ('priority','attitude')):
+        from personal_detail import followups
+        section('按原话核对选择条件',followups(wire['facts'],links,book))
     if links and subject=='priority':
         hints=sources.probes(links,book,rows)
         extra=ic.priority_probe(links) if context else None
@@ -371,6 +379,12 @@ def brief(bundle, original, review, final, *, include_attitude=False, scope=None
                     if any(e.get("stage") == "reviewed_refs" and code in e.get("error","")
                            for e in pre['trace']['review_contract_errors']):
                         audit.append(hint)
+    if bundle['skill_version'] in au.DETAIL_VERSIONS:
+        chosen=[l['detail_check']['state'] for l in links or [] if 'detail_check' in l]
+        if chosen:
+            audit.append(f"核对个人条件 {len(chosen)} 条，其中 {chosen.count('retained')} 条可回查对应短语")
+        if any('detail' in e.get('error','').lower() for e in pre['trace']['review_contract_errors']):
+            audit.append("请核对解释与本句原话的对应片段")
     lines.extend(['','---','', '审核记录　'+'，'.join(audit)+'。以上处理数量不能证明判断正确。'])
     if counts['review_pending']:
         lines.extend(['','**审核尚未完成，待复核部分已隔离。**'])

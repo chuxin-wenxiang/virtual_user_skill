@@ -253,7 +253,7 @@ class InterviewTests(unittest.TestCase):
 
     def test_same_score_tag_different_constraints_and_speaker(self):
         """Hand-authored answers and speaker checks exercise binding, not model quality."""
-        cases = (("能否当天改日期","订单改期"),("改日期会收多少手续费","改期费用"))
+        cases = (("能否当天改日期","当天能否改期"),("改日期会收多少手续费","改期手续费多少"))
         results = {}
         with TemporaryDirectory() as tmp:
             for n, (detail, focus) in enumerate(cases):
@@ -273,6 +273,7 @@ class InterviewTests(unittest.TestCase):
                     check = au.read_object(EXAMPLES/"review-decision-demo.txt")["items"][0]
                     check["clauses"][0].update(source_refs=["F016"],reason="合成的对象分支测试。")
                     check["personal_check"]["speaker"] = speaker
+                    check["detail_check"]["links"][0].update(source_span=detail,answer_span=focus)
                     r = dict(review_version=4,evidence_sha256=vw.digest(b["evidence"]),
                              wire_sha256=vw.digest(w),items=[check])
                     result = it.delivered(b,"priority",a,c,r)

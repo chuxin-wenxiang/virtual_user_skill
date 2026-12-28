@@ -22,7 +22,7 @@ import decision_protocol as decision
 import attitude_baseline as baseline_model
 import source_registry as sr
 
-DECISION_EXECUTION_SOURCES = {"authentic_user.py","record_selection.py","claim_protocol.py","chatgpt_plan.py","validation_prep.py","validation_workflow.py","plan_trial.py","trial_audit.py","attribution_protocol.py","attribution_review.py","plan_review.py","source_registry.py","atomic_protocol.py","atomic_review.py","clause_review.py","scope_review.py","attitude_baseline.py","decision_protocol.py","decision_review.py"}
+DECISION_EXECUTION_SOURCES = {"authentic_user.py","record_selection.py","claim_protocol.py","chatgpt_plan.py","validation_prep.py","validation_workflow.py","plan_trial.py","trial_audit.py","attribution_protocol.py","attribution_review.py","plan_review.py","source_registry.py","atomic_protocol.py","atomic_review.py","clause_review.py","scope_review.py","attitude_baseline.py","decision_protocol.py","decision_review.py","personal_detail.py"}
 
 METRICS = ("fact_accuracy", "traceability", "attitude_direction", "theme_overlap",
            "fabricated_experience_rate", "unknown_restraint")
@@ -310,7 +310,7 @@ def freeze(input_dir, config_file, review_file, output_dir):
         require(manifest.get('skill_version') == au.VERSION, 'Rebuild inputs with the executing decision version')
         required=DECISION_EXECUTION_SOURCES
         frozen=config["transport"].get("execution_sources_sha256",{})
-        require(required==set(frozen) and all(frozen[n]==hashlib.sha256((Path(__file__).parent/n).read_bytes()).hexdigest() for n in required), "Decision run requires all 19 current execution sources frozen")
+        require(required==set(frozen) and all(frozen[n]==hashlib.sha256((Path(__file__).parent/n).read_bytes()).hexdigest() for n in required), "Decision run requires all 20 current execution sources frozen")
         require(config["transport"].get("source_review_protocol")=="decision-scope-v1", "Decision review must be explicitly frozen")
         require(config["transport"].get("generation_policy")==decision.POLICY, "Use the evidence-first preset for new runs")
         outbound=request_index(prompts,skill_version=au.VERSION)

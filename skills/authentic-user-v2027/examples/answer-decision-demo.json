@@ -1,7 +1,7 @@
 {
   "synthetic": true,
   "note": "Hand-authored synthetic protocol example; not a model experiment.",
-  "bundle_sha256": "19935b8832a2084534f3fbf3be4df2765162b1125b70d9d2052331d8a71104bf",
+  "bundle_sha256": "7f7f7299ac92f690207add740e02db6f77fb0939acc52f8c8d9b522c27425492",
   "answer_mode": "simulation",
   "wire_answer": {
     "protocol_version": 5,

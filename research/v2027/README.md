@@ -1,5 +1,7 @@
 # 全真用户 v2027 研究工具
 
+**[个人解释与国内酒店专项](results-hotel.md)**　比较[同一人的原话和解释](reason_detail.py)，用[相近条件](hotel_minimal.py)、[改动措辞](hotel_mutations.py)和[新情境](hotel_transfer.py)做合成盲评。复核 43 个国内酒店窗口的时间、来源与可用性，另用[三组材料](hotel_attitude.py)检验何时应保留未知。
+
 **[基线提交后多久才能看到](independent-coverage.md#基线提交后多久才能看到)**　用[本地程序](baseline_timing.py)区分提交、资料可见和新事件发生的时刻。分开报告实际可见时间与次日交付的假设情景，不需要原话或评分。
 
 **[有多少人具备前后可比较的材料](independent-coverage.md)**　在预测前，分别统计实际经历、本人后续表述和同一条件下的前后原话。[离线程序](independent_coverage.py)核对事件归属、重复问卷和访谈次序，输出窗口数和去重人数。它不自动确认态度改变。

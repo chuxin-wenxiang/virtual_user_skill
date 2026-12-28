@@ -50,6 +50,11 @@ def bound_schema(task, *, batch=False):
         item['properties']['personal_check']={'type':'object','properties':fields,
                                               'required':list(fields),'additionalProperties':False}
         item['required'].append('personal_check')
+    if "detail_check_for" in task:
+        import personal_detail as detail
+        item=spec['properties']['items']['items']
+        item['properties'][detail.KEY]=detail.schema()
+        item['required'].append(detail.KEY)
     if p.PAYOUT_REVIEW_KEY in task:
         fields={'state':{'type':'string','enum':[*p.PAYOUT_STATES,'rejected']},
                 'excerpt':{'type':'string'},'amount':{'type':'string'}}
@@ -59,7 +64,7 @@ def bound_schema(task, *, batch=False):
     return spec
 
 
-def task(evidence,wire,level=None,industry=None,*,payout=False,personal=False):
+def task(evidence,wire,level=None,industry=None,*,payout=False,personal=False,details=False):
     atoms=p.units(evidence,wire,level,industry);book=sr.lookup(evidence);rows={r['id']:r for r in evidence}
     refs=list(dict.fromkeys(a['ref'] for atom in atoms for a in atom['anchors']))
     fields=[copy.deepcopy(book[r])|{'recorded_date':rows[book[r]['evidence_id']].get('date')} for r in refs]
@@ -71,6 +76,11 @@ def task(evidence,wire,level=None,industry=None,*,payout=False,personal=False):
     extra={}
     if personal and personal_task(atoms):
         extra['personal_check_for']=[i for i,a in enumerate(atoms) if a['kind'] in PERSONAL]
+        if details:
+            import personal_detail as detail
+            targets=detail.targets(atoms,book)
+            if targets:
+                extra[detail.TARGET]=targets
     if payout and wire['summaries']:
         p.payout_source(wire['summaries'][0],book)
         extra[p.PAYOUT_REVIEW_KEY]=p.COMPLAINT_REVIEW
@@ -89,19 +99,25 @@ def task(evidence,wire,level=None,industry=None,*,payout=False,personal=False):
             'context_rule':'Dates describe source chronology, not event identity or causality. Review an estimate as uncalibrated future inference, not as an already observed outcome.'}
 
 
-def outbound_task(evidence,wire,level=None,industry=None,*,payout=False,personal=False):
-    return {k:v for k,v in task(evidence,wire,level,industry,payout=payout,personal=personal).items() if k!='evidence'}
+def outbound_task(evidence,wire,level=None,industry=None,*,payout=False,personal=False,details=False):
+    return {k:v for k,v in task(evidence,wire,level,industry,payout=payout,personal=personal,details=details).items() if k!='evidence'}
 
 
-def apply(evidence,wire,review,contract_errors=None,policy_withdrawals=None,level=None,industry=None,decisions=None,*,personal=False):
+def apply(evidence,wire,review,contract_errors=None,policy_withdrawals=None,level=None,industry=None,decisions=None,*,personal=False,details=False):
     atoms=p.units(evidence,wire,level,industry)
     p.require(isinstance(review,dict) and set(review)==set(schema()['required']) and type(review['review_version']) is int and review['review_version']==4, 'Decision review fields differ')
     p.require(review['wire_sha256']==digest(wire) and review['evidence_sha256']==digest(evidence), 'Review belongs to another decision candidate or source')
     items=review['items'];p.require(isinstance(items,list) and len(items)==len(atoms), 'Every component must be reviewed once')
     keep=[];seen=set();outcomes=[];shape=set(schema()['properties']['items']['items']['properties']['clauses']['items']['required'])
     extended=personal and personal_task(atoms)
+    targets=[]
+    if details and extended:
+        import personal_detail as detail
+        targets=detail.targets(atoms,sr.lookup(evidence))
     for item in items:
         allowed={'atom_index','clauses'} | ({'personal_check'} if extended else set())
+        if targets:
+            allowed.add(detail.KEY)
         p.require(isinstance(item,dict) and {'atom_index','clauses'}<=set(item)<=allowed, 'Component review fields differ')
         i=item['atom_index'];p.require(type(i) is int and 0<=i<len(atoms) and i not in seen, 'Unknown or duplicate component review');seen.add(i)
         outcome={'atom_index':i,'component_path':atoms[i]['path']}
@@ -133,6 +149,9 @@ def apply(evidence,wire,review,contract_errors=None,policy_withdrawals=None,leve
                 outcome['status']='boundary_policy_withdrawal'
                 if policy_withdrawals is not None:policy_withdrawals.append({'atom_index':i,'component_path':atoms[i]['path'],'clause_indices':boundaries,'status':'boundary_policy_withdrawal'})
             elif supported:
+                if targets:
+                    detail.shape(item.get(detail.KEY), i in targets)
+                    p.require(item[detail.KEY]["state"]!="rejected", "Detail rejection without a rejected clause")
                 keep.append(i);outcome['status']='kept'
             else:outcome['status']='semantic_withdrawal'
         except p.ProtocolError as exc:
@@ -497,7 +516,7 @@ def verify_payout(checked,check,book):
 
 
 def assess(evidence, checked, review, level, industry, *, citations=True, evidence_first=True, payout=False,
-           personal=False, survey_scope=False):
+           personal=False, survey_scope=False, details=False):
     """Derive actual citations with the same rules in host interviews and frozen trials."""
     errors, policy, decisions = [], [], []
     check=None
@@ -511,12 +530,19 @@ def assess(evidence, checked, review, level, industry, *, citations=True, eviden
             review=review.copy()
             check=review.pop(p.PAYOUT_REVIEW_KEY,None)
     p.require(not personal or citations and evidence_first,'Personal checks require clause citations')
-    wire = apply(evidence, checked, review, errors, policy, level, industry, decisions,personal=personal)
+    wire = apply(evidence, checked, review, errors, policy, level, industry, decisions,personal=personal,details=details)
     audit = {'review_protocol':NAME, 'review_contract_errors':errors,
              'policy_withdrawals':policy, 'component_decisions':decisions}
     if citations:
         atoms = p.units(evidence, checked, level, industry)
         items = {item['atom_index']:item['clauses'] for item in review['items']}
+        targets=[]
+        if details and personal:
+            import personal_detail as detail
+            book=sr.lookup(evidence)
+            rows={r['id']:r for r in evidence}
+            targets=detail.targets(atoms,book)
+            checks_by_index={item['atom_index']:item.get(detail.KEY) for item in review['items']}
         links = []
         for i,(atom,decision) in enumerate(zip(atoms, decisions, strict=True)):
             p.require(decision['atom_index']==i and decision['component_path']==atom['path'],
@@ -528,6 +554,11 @@ def assess(evidence, checked, review, level, industry, *, citations=True, eviden
                 _check_subset(evidence, checked, link, level, industry, atom)
                 if survey_scope and not payout:
                     _survey_scope(evidence, industry, link, atom)
+                if i in targets:
+                    # Existing speaker, evidence and role failures remain leads in their own right.
+                    personal_sources(atom,link,book,rows,industry,decision['personal_check'])
+                    if link['support'] == 'quote_linked':
+                        detail.apply_to_link(link,detail.reconcile(atom,link,book,checks_by_index[i]))
                 if payout:
                     audit['reviewed_payout']=verify_payout(checked,check,sr.lookup(evidence))
             except p.ProtocolError as exc:
@@ -559,7 +590,8 @@ def assess(evidence, checked, review, level, industry, *, citations=True, eviden
             for link in links:
                 if personal and link['kind'] in PERSONAL:
                     i=link['atom_index']
-                    personal_sources(atoms[i],link,book,rows,industry,decisions[i]['personal_check'])
+                    if 'personal_gaps' not in link:
+                        personal_sources(atoms[i],link,book,rows,industry,decisions[i]['personal_check'])
                 elif link['kind']=='topic_hypothesis':
                     classify_support(link,book)
             audit['lead_only_count']=sum(l.get('support')=='lead_only' for l in links)
@@ -618,8 +650,11 @@ INSTRUCTIONS = _REVIEW_COMMON + _LEGACY_PERSONAL + _REVIEW_TAIL
 BATCH_INSTRUCTIONS = INSTRUCTIONS + _BATCH_TAIL
 
 
-def instructions(policy, *, batch=False):
+def instructions(policy, *, batch=False, details=False):
     middle=_CURRENT_PERSONAL if policy==p.POLICY else _LEGACY_PERSONAL
+    if details and policy==p.POLICY:
+        from personal_detail import REVIEW
+        middle+=REVIEW+'\n'
     return _REVIEW_COMMON+middle+_REVIEW_TAIL+(_BATCH_TAIL if batch else '')
 
 
@@ -637,11 +672,12 @@ def main():
         current=bundle['skill_version'] in au.EVIDENCE_FIRST_VERSIONS
         generation=p.version_policy(bundle['skill_version'])
         personal=generation==p.POLICY
+        details=bundle['skill_version'] in au.DETAIL_VERSIONS
         if args.command=='prompt':
             au.render_bound_answer(bundle,raw)
-            task_data=outbound_task(evidence,wire,level,industry,personal=personal)
+            task_data=outbound_task(evidence,wire,level,industry,personal=personal,details=details)
             spec=bound_schema(task_data) if current else schema()
-            result=instructions(generation)+'\n审核schema：'+json.dumps(spec,ensure_ascii=False)+'\n任务：'+json.dumps(task_data,ensure_ascii=False)
+            result=instructions(generation,details=details)+'\n审核schema：'+json.dumps(spec,ensure_ascii=False)+'\n任务：'+json.dumps(task_data,ensure_ascii=False)
         else:
             p.require(args.audit_output and not Path(args.audit_output).exists(), 'New audit output required')
             if args.command=='precheck':
@@ -650,7 +686,7 @@ def main():
             elif current:
                 p.require(args.review, 'Review is required')
                 final,log=assess(evidence,wire,au.read_object(args.review),level,industry,personal=personal,
-                                 survey_scope=bundle['skill_version'] in au.TIME_SOURCE_VERSIONS)
+                                 survey_scope=bundle['skill_version'] in au.TIME_SOURCE_VERSIONS,details=details)
                 errors=log['review_contract_errors']
             else:
                 p.require(args.review, 'Review is required')

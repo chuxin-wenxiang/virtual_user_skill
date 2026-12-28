@@ -35,6 +35,7 @@ class SameInput(unittest.TestCase):
         if b['skill_version']!=au.VERSION:
             for item in r['items']:
                 item.pop('personal_check',None)
+                item.pop('detail_check',None)
         a['bundle_sha256']=b['bundle_sha256']
         it.start(d,b,scope)
         vw.save(d/'answer.json',a)
@@ -145,6 +146,7 @@ class SameInput(unittest.TestCase):
     def test_same_source_different_words_requires_reading(self):
         self.run_job(self.first)
         self.a['wire_answer']['hypotheses'][0]['text']='我可能会希望先看到退改条件。'
+        self.r['items'][0]['detail_check']['links'][0]['answer_span']='先看到退改条件'
         self.run_job(self.second)
         _,result,body=self.result()
         self.assertTrue(result['same_reviewed_fields'])
@@ -156,8 +158,11 @@ class SameInput(unittest.TestCase):
 
     def test_same_source_can_support_different_literal_details(self):
         self.a['wire_answer']['hypotheses'][0]['text']='我可能会留意限制是否提前写明白。'
+        self.r['items'][0]['detail_check']['links'][0]['answer_span']='限制是否提前写明白'
         self.run_job(self.first)
         self.a['wire_answer']['hypotheses'][0]['text']='我可能会要求能看清退改规则。'
+        self.r['items'][0]["detail_check"]["links"][0].update(ref="F004",source_span="没有看清退改规则")
+        self.r['items'][0]['detail_check']['links'][0]['answer_span']='看清退改规则'
         self.run_job(self.second)
         _,r,body = self.result()
         self.assertEqual(r['detail_check']['state'],'separate_hits')
@@ -184,6 +189,7 @@ class SameInput(unittest.TestCase):
     def test_only_audit_changed_is_not_a_second_generation(self):
         self.run_job(self.first)
         self.r['items'][0]['clauses'][0]['source_refs']=['F004']
+        self.r['items'][0]["detail_check"]["links"][0].update(ref="F004",source_span="没有看清退改规则")
         self.run_job(self.second)
         _,result,body=self.result()
         self.assertTrue(result['same_original_wire'])

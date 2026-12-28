@@ -376,6 +376,8 @@ def demo(output):
     other = copy.deepcopy(review)
     other['wire_sha256'] = digest(b['wire_answer'])
     other['items'][0]['clauses'][0].update(source_refs=['F004'],reason='原话提到改日期遇到限制，尚不能推断当前排序。')
+    other['items'][0]['detail_check']['links']=[dict(clause_index=0,ref='F004',source_span='想改日期才发现有限制',
+                                                 answer_span='预订后能否改日期')]
     for name,answer,judge in [('first',a,review),('second',b,other)]:
         job = root/name
         it.start(job,bundle,'priority')

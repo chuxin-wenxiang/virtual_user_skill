@@ -81,7 +81,7 @@ class Personal(unittest.TestCase):
         self.assertIn('personal_check',spec['required'])
         self.assertEqual(set(spec['properties']['personal_check']['required']),set(dr.PERSONAL_FIELDS))
         config=freeze_plan.preset('test','judge')
-        run=dict(model_config=config)
+        run=dict(model_config=config,skill_version=au.VERSION)
         batch=pr.request_schema(run,[dict(target,review_id='demo')])
         block=batch['properties']['reviews']['properties']['demo']
         self.assertEqual(block['properties']['items']['items'],spec)
@@ -167,6 +167,7 @@ class Personal(unittest.TestCase):
         self.w['reactions'][0].update(text='如果退改条件写清，我可能推荐。',source_refs=['F016','F014','F008'])
         c=self.items[2]['clauses']
         c[0]['source_refs']=['F016','F014']
+        self.items[2]['detail_check']['links'][0]['answer_span']='退改条件写清'
         for ref in (None,'F008','F014'):
             c[1]['source_refs']=['F016']+([ref] if ref else [])
             a,body=self.deliver('attitude')
@@ -218,7 +219,7 @@ class Personal(unittest.TestCase):
         self.w['prediction']=dict(direction='passive',source_refs=['F008'],confidence='low',
                                   reason='本次估计未校准。')
         clauses=[dict(self.items[2]['clauses'][1],clause_index=i,source_refs=['F008']) for i in range(2)]
-        self.items.append(dict(atom_index=3,clauses=clauses,personal_check=dict.fromkeys(dr.PERSONAL_FIELDS,'not_applicable')))
+        self.items.append(dict(atom_index=3,clauses=clauses,detail_check=dict(state='not_applicable',links=[]),personal_check=dict.fromkeys(dr.PERSONAL_FIELDS,'not_applicable')))
         a,body=self.deliver('attitude')
         self.assertEqual(a['attitude_sources']['comparison'],'missing_origin')
         self.assertIn('个人依据不足，仅供核对',body)

@@ -2,9 +2,11 @@
 
 ## v2027 individual-memory preview
 
-[Download alpha.28](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.28) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
+[Download alpha.29](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.29) · [Setup and usage](skills/authentic-user-v2027/README.md) · [Example interview](skills/authentic-user-v2027/examples/interview-demo.md) · [Results and limitations](skills/authentic-user-v2027/references/results-alpha16.md)
 
 The v2027 Skill turns an authorized, time-bounded history into a simulated interview. A guided workflow separates historical statements, tentative explanations, optional attitude estimates and questions for the real person. Scripts extract cited fields and reconstruct the reviewed output. Ordinary interviews use the host model. Real records, credentials and held-out outcomes are excluded from this package.
+
+[Alpha.29](skills/authentic-user-v2027/references/detail-alpha29.md) checks whether an explanation preserves a specific person's constraints, exceptions and direction of choice. Its separate three-step exercise distinguishes an event from an explicit change of mind. In the [hotel study](research/v2027/results-hotel.md), both versions passed 11 of 12 strict synthetic comparisons. None of the 43 real windows had a complete, verifiable sequence. Real-world change detection remains unmeasured.
 
 [Alpha.28](skills/authentic-user-v2027/references/independent-alpha28.md) separates recorded actions, first-hand statements and the time each became available. A [synthetic example](skills/authentic-user-v2027/examples/independent-demo.md) shows how to check an event without assuming a change of mind. The [24-person recheck](research/v2027/results-memory.md#来源复核与三轮稳定性) found eight explanations with citation gaps. All 194 valid category answers followed the last observed category. The new safeguards were tested offline.
 

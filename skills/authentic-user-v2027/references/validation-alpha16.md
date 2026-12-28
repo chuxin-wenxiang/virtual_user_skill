@@ -125,7 +125,7 @@ python3 scripts/freeze_plan.py freeze --input-dir "$D/inputs" --judge-dir "$D/ju
   --output-dir "$T"
 ```
 
-核对 `preflight.json` 的人数、时间越界、请求上限、运行哈希和 19 份源码快照。新运行的 `generation_requests` 逐题记录生成请求正文和输出结构的摘要。审核候选就绪后，另存各批 `batch_schema_sha256`。不能把含计算基线的本地 `inputs` 当作生成请求。不要移动输入目录，运行记录绑定其绝对路径。准备和冻结均不调用模型，不写授权。只想检查本地流程可在这里结束。
+核对 `preflight.json` 的人数、时间越界、请求上限、运行哈希和 20 份源码快照。新运行的 `generation_requests` 逐题记录生成请求正文和输出结构的摘要。审核候选就绪后，另存各批 `batch_schema_sha256`。不能把含计算基线的本地 `inputs` 当作生成请求。不要移动输入目录，运行记录绑定其绝对路径。准备和冻结均不调用模型，不写授权。只想检查本地流程可在这里结束。
 
 ### 外部生成与审核需分别获准
 

@@ -174,6 +174,7 @@ class Clues(unittest.TestCase):
         payload = it.candidate(b,"priority",a)
         self.assertIn(pm.REVIEW,payload["review-prompt.txt"])
         review["items"][0]["clauses"][0]["source_refs"]=["F004"]
+        review["items"][0]["detail_check"]["links"][0].update(ref="F004",source_span="没有看清退改规则")
         delivery = it.delivered(b,"priority",a,payload["answer.checked.json"],review)
         data = delivery["review-audit.json"]["personal_memory"]
         self.assertEqual(data["writes_to_profile"],0)

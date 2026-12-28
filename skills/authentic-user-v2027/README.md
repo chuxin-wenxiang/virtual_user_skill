@@ -1,8 +1,10 @@
 # 全真用户 v2027 研究预览
 
-`2027.0.0-alpha.28` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
+`2027.0.0-alpha.29` 适合从个人历史记录提炼候选解释、核对原话、设计真人访谈追问。尚未证明能替代本人访谈或稳定预测下一次推荐类别。
 
-**[alpha.28 调查后的独立记录](references/independent-alpha28.md)**　把实际动作、本人说话的时间和这条记录当时是否可见分开核实。真实租车档案先核对文字来源。个人访谈保留两期条件，同题复问另查是否沿用了引文里的相同细节。见[核对表样例](examples/independent-demo.md)和[24 人来源复核](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.28/research/v2027/results-memory.md#来源复核与三轮稳定性)。本版只做离线验证。
+**[alpha.29 保留个人条件](references/detail-alpha29.md)**　解释里的时间、对象、例外和取舍方向要能逐句对回原话。只剩通用理由时，改为核实问题。新增[态度转变三组核查](references/detail-alpha29.md#如何分开核对事件和表态)和[专项结果](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.29/research/v2027/results-hotel.md)。43 个国内酒店窗口均缺可验证的完整时间链。合成题可以检验流程，真人效果仍待验证。
+
+**[alpha.28 调查后的独立记录](references/independent-alpha28.md)**　把实际动作、本人说话的时间和这条记录当时是否可见分开核实。真实租车档案先核对文字来源。个人访谈保留两期条件，同题复问另查是否沿用了引文里的相同细节。见[核对表样例](examples/independent-demo.md)和[24 人来源复核](https://github.com/chuxin-wenxiang/virtual_user_skill/blob/v2027.0.0-alpha.28/research/v2027/results-memory.md#来源复核与三轮稳定性)。alpha.28 只做离线验证。
 
 **[alpha.27 追问示例](references/memory-alpha25.md#如何核实处理进度和本人取舍)**　遇到“退款到账了，我没改主意”，先询问哪笔款项、进展到哪一步，再核对原先考虑是否仍适用。转述和假设先核实来源。旧快照可验证并推进到新目录。此次只做离线验证。
 
@@ -43,13 +45,13 @@
 
 ## 安装
 
-从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.28) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
+从 [GitHub 预发布](https://github.com/chuxin-wenxiang/virtual_user_skill/releases/tag/v2027.0.0-alpha.29) 下载独立 ZIP 和同名 `.sha256` 文件。下列命令适用于 macOS。目录名保持 `authentic-user-v2027`，可与旧版 `authentic-user` 并存。
 
 ```bash
-shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.28.zip.sha256 &&
+shasum -a 256 -c authentic-user-v2027-2027.0.0-alpha.29.zip.sha256 &&
   mkdir -p "$HOME/.codex/skills" &&
   test ! -e "$HOME/.codex/skills/authentic-user-v2027" &&
-  unzip -n authentic-user-v2027-2027.0.0-alpha.28.zip -d "$HOME/.codex/skills"
+  unzip -n authentic-user-v2027-2027.0.0-alpha.29.zip -d "$HOME/.codex/skills"
 ```
 
 首次安装前确认目标目录不存在，避免把旧文件混入新版本。安装后在新会话明确调用 `$authentic-user-v2027`。其他宿主使用其对应 Skill 安装位置；脚本本身也能直接运行，不依赖 Codex 专用库。
@@ -140,7 +142,7 @@ python3 scripts/interview.py start --dir "$D" --profiles-dir examples/profiles -
 ```
 
 1. 宿主读取 `prompt.txt`，依 `answer.template.json` 保存原始 `answer.json`。执行 `python3 scripts/interview.py review --dir "$D"`，检查 `precheck.json`。不要覆盖原回答。
-2. 宿主只按 `review-prompt.txt` 审核实际引用的完整来源。带 `personal_check_for` 的任务还需对每个条目提交[个人依据核对](references/personal-alpha22.md)，保存 `review.json`。执行 `python3 scripts/interview.py finish --dir "$D"`。
+2. 宿主只按 `review-prompt.txt` 审核实际引用的完整来源。带 `personal_check_for` 的任务还需对每个条目提交[个人依据核对](references/personal-alpha22.md)。带 `detail_check_for` 时还要按项填写[原话和解释的对应片段](references/detail-alpha29.md#如何核对个人解释)。将结果保存为 `review.json`。执行 `python3 scripts/interview.py finish --dir "$D"`。
 3. 执行 `python3 scripts/interview.py verify --dir "$D"`。阅读 `interview.md`。若状态为 `pending`，脚本退出 2，报告只呈现可保留部分。其他错误时停止并检查材料。
 4. 通过只表明本机重算一致。支持不足、错误撤回和人工分歧仍需核查。分享时另行脱敏，避免传输完整证据包。低层旧入口及 v5 契约见[协议说明](references/decision-20261031.md)。
 
